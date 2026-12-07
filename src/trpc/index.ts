@@ -12,6 +12,7 @@ import {
 } from '@/lib/stripe'
 import { PLANS } from '@/config/stripe'
 import { absoluteUrl } from "@/lib/utils";
+import { deleteStoredCopies } from "@/lib/cleanup";
 
 type NameFilter = {
   contains: string;
@@ -87,6 +88,7 @@ export const appRouter = router({
 
     return await db.file.findMany({
       where: whereCondition,
+      include: { _count: { select: { messages: true } } },
     });
   }),
 
@@ -240,11 +242,12 @@ export const appRouter = router({
     })
     if (!file) throw new TRPCError({ code: 'NOT_FOUND' })
     
-    await db.file.delete({
-      where: {
-        id: input.id,
-      },
-    })
+    // copies elsewhere go first: if that fails, the user can try again
+    await deleteStoredCopies(file)
+    await db.$transaction([
+      db.message.deleteMany({ where: { fileId: file.id } }),
+      db.file.delete({ where: { id: file.id } }),
+    ])
     return file
   }),
 });

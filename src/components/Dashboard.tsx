@@ -2,18 +2,15 @@
 
 import { trpc } from "@/app/_trpc/client"
 import UploadButton from "./UploadButton"
+import DeleteFileButton from "./DeleteFileButton"
 import {
     Ghost,
-    Loader2,
     MessageSquare,
     Plus,
-    Trash,
 } from "lucide-react"
 import Skeleton from 'react-loading-skeleton'
 import Link from "next/link"
 import { format } from 'date-fns'
-import { Button } from "./ui/button"
-import { useState } from "react"
 import { getUserSubscriptionPlan } from "@/lib/stripe"
 import Search from "./Search"
 import { useSearchParams } from 'next/navigation'
@@ -24,27 +21,10 @@ interface Pageprops {
 
 const Dashboard = ({ subscriptionPlan }: Pageprops) => {
 
-    const [currentlyDeletingFile, setCurrentlyDeletingFile] = useState<string | null>(null)
-    // const utils = trpc.useContext()  
-    const utils = trpc.useUtils() // trpc.useContext() is deprecated so I am using useUtils
-
     const searchParams = useSearchParams();
     const query = searchParams.get('search') ?? '';
 
     const { data: files, isLoading } = trpc.getUserFiles.useQuery({ query })
-
-    const { mutate: deleteFile } =
-        trpc.deleteFile.useMutation({
-            onSuccess: () => {
-                utils.getUserFiles.invalidate()
-            },
-            onMutate({ id }) {
-                setCurrentlyDeletingFile(id)
-            },
-            onSettled() {
-                setCurrentlyDeletingFile(null)
-            },
-        })
 
     return (
         <main className='mx-auto max-w-7xl px-4 pb-8 md:p-10'>
@@ -93,24 +73,12 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
                                         )}
                                     </div>
 
-                                    <div className='flex items-center gap-2'>
+                                    <div className='flex items-center gap-2' title='Messages in this chat'>
                                         <MessageSquare className='h-4 w-4' />
-                                        mocked
+                                        {file._count.messages}
                                     </div>
 
-                                    <Button
-                                        onClick={() =>
-                                            deleteFile({ id: file.id })
-                                        }
-                                        size='sm'
-                                        className='w-full'
-                                        variant='destructive'>
-                                        {currentlyDeletingFile === file.id ? (
-                                            <Loader2 className='h-4 w-4 animate-spin' />
-                                        ) : (
-                                            <Trash className='h-4 w-4' />
-                                        )}
-                                    </Button>
+                                    <DeleteFileButton id={file.id} name={file.name} />
                                 </div>
                             </li>
                         ))}
