@@ -1,36 +1,124 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# BookBanter
 
-## Getting Started
+Upload a PDF and have a conversation with it.
 
-First, run the development server:
+## Current status
+
+| Feature | Status |
+|---|---|
+| Sign up and sign in | Working |
+| Dashboard | Working |
+| PDF upload and viewer | Working |
+| Chat with a PDF | Not working yet (see [Enabling chat](#enabling-chat)) |
+| Paid plan (Stripe) | Not set up or tested |
+
+## Tech stack
+
+- [Next.js 14](https://nextjs.org/) (App Router), TypeScript, Tailwind CSS
+- [tRPC](https://trpc.io/) and React Query
+- [Prisma](https://www.prisma.io/) with PostgreSQL ([Neon](https://neon.tech))
+- [Kinde](https://kinde.com) for authentication
+- [UploadThing v7](https://uploadthing.com) for file storage
+- [OpenAI](https://platform.openai.com), [LangChain](https://js.langchain.com) and [Pinecone](https://pinecone.io) for chat
+- [Stripe](https://stripe.com) for payments
+
+## Getting started
+
+You need [Node.js](https://nodejs.org) (tested with v22) and Git.
+
+### 1. Clone and install
+
+```bash
+git clone https://github.com/agreemsxv0v/Book_Banter.git
+cd Book_Banter
+npm ci --legacy-peer-deps
+```
+
+`--legacy-peer-deps` is required because some packages declare conflicting peer dependencies. Use it with `npm install` too.
+
+### 2. Create your `.env` file
+
+```bash
+cp .env.example .env
+```
+
+Fill in the values as described below. `.env` holds secrets and is ignored by Git.
+
+### 3. Set up Kinde (sign-in)
+
+1. Create an application and choose **NextJS**. Skip its code and install steps.
+2. Set the allowed callback URL to `http://localhost:3000/api/auth/kinde_callback`.
+3. Set the allowed logout redirect URL to `http://localhost:3000`.
+4. Copy the client ID, client secret and domain into `.env` as `KINDE_CLIENT_ID`, `KINDE_CLIENT_SECRET` and `KINDE_ISSUER_URL`.
+
+### 4. Set up Neon (database)
+
+1. Create a project and select only **Postgres database**.
+2. Click **Connect**, copy the connection string and set it as `DATABASE_URL`.
+3. Create the tables:
+
+```bash
+npx prisma db push
+```
+
+### 5. Set up UploadThing (file storage)
+
+1. Create an app. Keep access control **Public**, because the PDF viewer opens files by their direct link.
+2. Open **API Keys**, choose the **SDK v7+** tab and copy `UPLOADTHING_TOKEN` into `.env`.
+
+Anyone with a file's link can open it, so do not upload confidential documents.
+
+### 6. Run the app
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Upload limits
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
+| Plan | File size | Pages per PDF |
+|---|---|---|
+| Free | 4 MB | 5 |
+| Pro | 16 MB | 25 |
 
-## Learn More
+A PDF with too many pages is marked as failed.
 
-To learn more about Next.js, take a look at the following resources:
+## Enabling chat
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+While `OPENAI_API_KEY` or `PINECONE_API_KEY` is empty, uploads skip indexing: the PDF can be viewed, but sending a chat message fails.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
+To finish this:
 
-## Deploy on Vercel
+1. **Upgrade the Pinecone client.** The project uses `@pinecone-database/pinecone` 1.x with the old `gcp-starter` environment (`src/lib/pinecone.ts`). It needs a newer version to work with serverless indexes.
+2. **Create a Pinecone index** named `bookbanter`. For the current OpenAI embeddings use 1536 dimensions and the cosine metric. A different AI provider may need a different dimension.
+3. **Add the keys** `OPENAI_API_KEY` (needs API billing credit) and `PINECONE_API_KEY`.
+4. **Upload your PDFs again.** Files uploaded earlier were never indexed.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Project structure
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+```
+prisma/schema.prisma       Database models
+src/app/                   Pages and API routes
+src/app/api/uploadthing/   Upload handling and PDF indexing
+src/app/api/message/       Chat endpoint
+src/components/            UI components
+src/trpc/                  tRPC procedures
+src/lib/                   Clients for external services
+src/config/stripe.ts       Plan limits
+```
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `npm ci` says the lock file is out of sync | Add `--legacy-peer-deps` |
+| Sign-in returns a server error | Check the three `KINDE_` values, then restart the server |
+| Kinde shows "Invalid callback URL" | Add the callback URL from step 3 |
+| Upload shows "Something went wrong" | Check `UPLOADTHING_TOKEN` and the terminal output |
+| Changes to `.env` have no effect | Stop and restart `npm run dev` |
+
+## Known issues
+
+- `npm audit` reports vulnerabilities, including critical ones. Upgrade the affected packages (Next.js in particular) before deploying. Avoid `npm audit fix --force`, which can break the app.
