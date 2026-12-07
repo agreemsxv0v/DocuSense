@@ -1,34 +1,39 @@
 # DocuSense
 
-Upload a document and have a conversation with it.
+Upload a document and have a conversation with it. DocuSense reads PDF, Word, Excel, CSV and text files, and answers your questions about them using Google Gemini.
 
-## Current status
+- Chat with one file, or with up to 5 files together
+- Each answer says whether it read the whole document or searched it (RAG), and when it used general knowledge
+- View the document beside the chat, on desktop or phone
+- Code blocks with a copy button, a dark theme and a changeable profile photo
+- Deleting a file removes its chat, its stored copy and its search data
 
-| Feature | Status |
+**Contents:** [What you need](#what-you-need) · [Setup](#setup) · [Check that it works](#check-that-it-works) · [Troubleshooting](#troubleshooting)
+
+## What you need
+
+Install these on your computer:
+
+- [Node.js](https://nodejs.org) **22 or newer** (check with `node -v`)
+- [Git](https://git-scm.com/downloads) (check with `git --version`)
+
+Create an account with each of these services. Their free tiers are enough to run the app.
+
+| Service | Used for |
 |---|---|
-| Sign up and sign in | Working |
-| Dashboard | Working |
-| PDF upload and viewer | Working |
-| Word (.docx), .txt, .csv and Excel (.xlsx) | Working |
-| Chat with a file | Needs Gemini and Pinecone keys (see [Enabling chat](#enabling-chat)) |
-| Chat with up to 5 files together | Working (needs the same keys) |
-| Paid plan (Stripe) | Not set up or tested |
+| [Kinde](https://kinde.com) | Sign up and sign in |
+| [Neon](https://neon.tech) | PostgreSQL database |
+| [UploadThing](https://uploadthing.com) | Storing uploaded files |
+| [Google AI Studio](https://aistudio.google.com) | Gemini, which writes the answers |
+| [Pinecone](https://pinecone.io) | Searching inside large documents |
 
-## Tech stack
+Stripe (payments) is optional and not needed. See [Payments](#payments).
 
-- [Next.js 14](https://nextjs.org/) (App Router), TypeScript, Tailwind CSS
-- [tRPC](https://trpc.io/) and React Query
-- [Prisma](https://www.prisma.io/) with PostgreSQL ([Neon](https://neon.tech))
-- [Kinde](https://kinde.com) for authentication
-- [UploadThing v7](https://uploadthing.com) for file storage
-- [Google Gemini](https://aistudio.google.com), [Pinecone](https://pinecone.io) and [LangChain](https://js.langchain.com) loaders for chat
-- [Stripe](https://stripe.com) for payments
+## Setup
 
-## Getting started
+Follow the steps in order. Run all commands in a terminal, inside the project folder.
 
-You need [Node.js](https://nodejs.org) 22 or newer and Git.
-
-### 1. Clone and install
+### Step 1. Download the project and install it
 
 ```bash
 git clone https://github.com/agreemsxv0v/DocuSense.git
@@ -36,47 +41,129 @@ cd DocuSense
 npm ci --legacy-peer-deps
 ```
 
-`--legacy-peer-deps` is required because some packages declare conflicting peer dependencies. Use it with `npm install` too.
+`--legacy-peer-deps` is required because some packages ask for conflicting versions of each other. Use it with `npm install` too.
 
-### 2. Create your `.env` file
+### Step 2. Create your `.env` file
+
+`.env` holds your private keys. Create it by copying the example file.
+
+macOS, Linux or Git Bash:
 
 ```bash
 cp .env.example .env
 ```
 
-Fill in the values as described below. `.env` holds secrets and is ignored by Git.
+Windows Command Prompt or PowerShell:
 
-### 3. Set up Kinde (sign-in)
+```bash
+copy .env.example .env
+```
 
-1. Create an application and choose **NextJS**. Skip its code and install steps.
-2. Set the allowed callback URL to `http://localhost:3000/api/auth/kinde_callback`.
-3. Set the allowed logout redirect URL to `http://localhost:3000`.
-4. Copy the client ID, client secret and domain into `.env` as `KINDE_CLIENT_ID`, `KINDE_CLIENT_SECRET` and `KINDE_ISSUER_URL`.
+Open `.env` in a text editor. You will fill it in during steps 3 to 7. Write each value straight after the `=`, with no spaces. Never commit this file or share it (Git already ignores it).
 
-### 4. Set up Neon (database)
+### Step 3. Kinde (sign-in)
 
-1. Create a project and select only **Postgres database**.
-2. Click **Connect**, copy the connection string and set it as `DATABASE_URL`.
-3. Create the tables:
+1. Sign up at [kinde.com](https://kinde.com) and create your business when asked.
+2. Add an application and choose **Next.js**. You can skip its code and install instructions.
+3. In the application's settings, set:
+   - **Allowed callback URL:** `http://localhost:3000/api/auth/kinde_callback`
+   - **Allowed logout redirect URL:** `http://localhost:3000`
+4. Save, then copy these from the application's details into `.env`:
+
+| In Kinde | In `.env` |
+|---|---|
+| Domain (like `https://yourname.kinde.com`) | `KINDE_ISSUER_URL` |
+| Client ID | `KINDE_CLIENT_ID` |
+| Client secret | `KINDE_CLIENT_SECRET` |
+
+Leave the three `localhost` lines that are already filled in as they are.
+
+### Step 4. Neon (database)
+
+1. Sign up at [neon.tech](https://neon.tech) and create a project. Pick the region closest to you.
+2. Click **Connect** and copy the connection string. It starts with `postgresql://`.
+3. Paste it into `.env` as `DATABASE_URL`. Copy the whole string, including the password.
+4. Create the database tables:
 
 ```bash
 npx prisma db push
 ```
 
-### 5. Set up UploadThing (file storage)
+It should end with `Your database is now in sync with your Prisma schema`.
 
-1. Create an app. Keep access control **Public**, because the PDF viewer opens files by their direct link.
-2. Open **API Keys**, choose the **SDK v7+** tab and copy `UPLOADTHING_TOKEN` into `.env`.
+### Step 5. UploadThing (file storage)
 
-Anyone with a file's link can open it, so do not upload confidential documents.
+1. Sign up at [uploadthing.com](https://uploadthing.com) and create an app.
+2. Keep file access **Public**, because the document viewer opens files by their direct link.
+3. Open **API Keys**, choose the **SDK v7+** tab and copy the token into `.env` as `UPLOADTHING_TOKEN`.
 
-### 6. Run the app
+> Anyone who has a file's link can open it, so do not upload confidential documents.
+
+### Step 6. Gemini (answers)
+
+1. Open [Google AI Studio](https://aistudio.google.com) and sign in with a Google account.
+2. Click **Get API key**, then create a key.
+3. Paste it into `.env` as `GEMINI_API_KEY`.
+
+> Google may use free-tier data to improve its products, so do not upload private documents.
+
+### Step 7. Pinecone (search)
+
+1. Sign up at [pinecone.io](https://pinecone.io).
+2. Open **API Keys** and copy a key into `.env` as `PINECONE_API_KEY`.
+
+You do not need to create an index. The app creates one named `docusense` the first time it needs it.
+
+### Step 8. Start the app
 
 ```bash
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. Keep the terminal open while you use the app, and press `Ctrl+C` to stop it.
+
+## Check that it works
+
+1. Click **Get started** and create an account. You should land on the dashboard.
+2. Click **Upload file** and choose a small document.
+3. Open it and ask a question, for example "Summarise this file". The answer should appear as it is written.
+4. Go back to the dashboard, tick two files and click **Chat with selected**.
+
+If a step fails, read the terminal running `npm run dev` and see [Troubleshooting](#troubleshooting).
+
+## Settings in `.env`
+
+| Name | Required | Value |
+|---|---|---|
+| `KINDE_CLIENT_ID` | Yes | From Kinde |
+| `KINDE_CLIENT_SECRET` | Yes | From Kinde |
+| `KINDE_ISSUER_URL` | Yes | Your Kinde domain |
+| `KINDE_SITE_URL` | Yes | `http://localhost:3000` |
+| `KINDE_POST_LOGOUT_REDIRECT_URL` | Yes | `http://localhost:3000` |
+| `KINDE_POST_LOGIN_REDIRECT_URL` | Yes | `http://localhost:3000/dashboard` |
+| `DATABASE_URL` | Yes | From Neon |
+| `UPLOADTHING_TOKEN` | Yes | From UploadThing |
+| `GEMINI_API_KEY` | Yes | From Google AI Studio |
+| `PINECONE_API_KEY` | Yes | From Pinecone |
+| `GEMINI_CHAT_MODEL` | No | Defaults to `gemini-flash-lite-latest` |
+| `GEMINI_EMBEDDING_MODEL` | No | Defaults to `gemini-embedding-001` |
+| `STRIPE_SECRET_KEY` | No | Payments only |
+| `STRIPE_WEBHOOK_SECRET` | No | Payments only |
+
+Restart `npm run dev` after changing `.env`.
+
+The app expects port 3000. If the terminal says it started on another port, such as 3001, another program is using 3000. Close that program and start again, or change the port in the three `.env` addresses and both Kinde URLs, and set `PORT` to match.
+
+## Updating your copy
+
+Stop the app, then run:
+
+```bash
+git pull
+npm ci --legacy-peer-deps
+npx prisma db push
+npm run dev
+```
 
 ## Supported files and limits
 
@@ -87,45 +174,65 @@ PDF, DOCX, TXT, CSV and XLSX. Old `.doc` and `.xls` files are not supported; sav
 | Free | 4 MB | 25 | 500,000 characters |
 | Pro | 16 MB | 100 | 2,000,000 characters |
 
-A file over the page or text limit is marked as failed. Spreadsheet views show the first 500 rows of each sheet.
+A file over the page or text limit is marked as failed, with the reason. Scanned PDFs that contain only pictures have no text to read. Spreadsheet views show the first 500 rows of each sheet. The limits are set in `src/config/stripe.ts`.
 
-File reading is in `src/lib/documents.ts`.
+## How answers are produced
 
-## Enabling chat
+| Situation | What the app does |
+|---|---|
+| Small documents, spreadsheets, summaries, counts, comparisons and follow-up questions | Sends the whole document to Gemini |
+| A question about one detail in a PDF, Word or text file of 20,000 characters or more | Searches Pinecone and sends only the matching parts (RAG) |
+| More than 600,000 characters in total | Always searches |
 
-1. Create a free API key at [Google AI Studio](https://aistudio.google.com) and set `GEMINI_API_KEY`.
-2. Create a free account at [Pinecone](https://pinecone.io), copy an API key and set `PINECONE_API_KEY`.
-3. Restart the server.
+Files between 80,000 and 600,000 characters are only searched for a detail if they have already been indexed. Each answer shows which method was used.
 
-The Pinecone index (`docusense`, 768 dimensions, cosine) is created automatically. Documents up to 600,000 characters are sent to Gemini whole. Larger ones are searched with Pinecone, and are indexed on upload or on their first question, resuming after a rate limit.
+The Gemini free tier has per-minute limits. If you reach one, wait a minute and ask again.
 
-A question about one detail also uses search (RAG) for PDF, Word and text files of 20,000 to 80,000 characters (larger ones too, if already indexed). Counting, summarising, comparing, follow-up questions and spreadsheets read everything. Each answer says which method it used.
+## Payments
 
-The models can be changed with `GEMINI_CHAT_MODEL` and `GEMINI_EMBEDDING_MODEL`. The free tier has rate limits, and Google may use free-tier data to improve its products, so do not upload private documents.
+The pricing page includes a Pro plan, but payments have not been set up or tested in this version, so the upgrade button will not work. Everything else works without Stripe. To enable it you would need your own Stripe account, your own price ID in `src/config/stripe.ts`, both `STRIPE_` values and a webhook pointing to `/api/webhooks/stripe`.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `npm ci` fails with a dependency or lock file error | Add `--legacy-peer-deps` |
+| Install or startup fails with an error about the Node version | Install Node.js 22 or newer |
+| `prisma db push` says `DATABASE_URL` is not found | Check that the file is named `.env` (not `.env.txt`) and is in the project folder |
+| `prisma db push` cannot reach the database | Copy the connection string from Neon again |
+| `EPERM` error from Prisma on Windows | Stop `npm run dev`, then run the command again |
+| Sign-in returns a server error | Check the three Kinde values, then restart the app |
+| Kinde shows "Invalid callback URL" | Add the callback URL from step 3, exactly as written |
+| Upload shows "Something went wrong" | Check `UPLOADTHING_TOKEN` and the terminal output |
+| Chat gives an error instead of an answer | Check `GEMINI_API_KEY` and `PINECONE_API_KEY`, or wait a minute if you hit the free limit |
+| The PDF viewer does not load | Check your internet connection; the viewer loads one file from a public CDN |
+| Changes to `.env` have no effect | Stop and restart `npm run dev` |
+
+## Tech stack
+
+- [Next.js 14](https://nextjs.org/) (App Router), TypeScript, Tailwind CSS
+- [tRPC](https://trpc.io/) and React Query
+- [Prisma](https://www.prisma.io/) with PostgreSQL (Neon)
+- Kinde, UploadThing v7
+- Google Gemini, Pinecone and [LangChain](https://js.langchain.com) document loaders
+- Stripe (not enabled)
 
 ## Project structure
 
 ```
 prisma/schema.prisma       Database models
 src/app/                   Pages and API routes
-src/app/api/uploadthing/   Upload handling and PDF indexing
+src/app/api/uploadthing/   Upload handling and file checks
 src/app/api/message/       Chat endpoint
 src/components/            UI components
 src/trpc/                  tRPC procedures
-src/lib/                   Clients for external services
-src/config/stripe.ts       Plan limits
+src/lib/documents.ts       Reading each file type
+src/lib/indexing.ts        Whole document or search (RAG)
+src/lib/gemini.ts          Gemini calls
+src/config/                Plan and chat limits
 ```
-
-## Troubleshooting
-
-| Problem | Fix |
-|---|---|
-| `npm ci` says the lock file is out of sync | Add `--legacy-peer-deps` |
-| Sign-in returns a server error | Check the three `KINDE_` values, then restart the server |
-| Kinde shows "Invalid callback URL" | Add the callback URL from step 3 |
-| Upload shows "Something went wrong" | Check `UPLOADTHING_TOKEN` and the terminal output |
-| Changes to `.env` have no effect | Stop and restart `npm run dev` |
 
 ## Known issues
 
-- `npm audit` reports vulnerabilities, including critical ones. Upgrade the affected packages (Next.js in particular) before deploying. Avoid `npm audit fix --force`, which can break the app.
+- `npm audit` reports vulnerabilities, including critical ones. Upgrade the affected packages (Next.js in particular) before putting the app online. Avoid `npm audit fix --force`, which can break the app.
+- The steps above are for running the app on your own computer. Deployment is not covered.
