@@ -38,10 +38,10 @@ const MobileNav = ({ isAuth }: { isAuth: boolean }) => {
                                 <li>
                                     <Link
                                         onClick={() =>
-                                            closeOnCurrent('/sign-up')
+                                            closeOnCurrent('/api/auth/register')
                                         }
                                         className='flex items-center w-full font-semibold text-green-600'
-                                        href='/sign-up'>
+                                        href='/api/auth/register'>
                                         Get started
                                         <ArrowRight className='ml-2 h-5 w-5' />
                                     </Link>
@@ -50,10 +50,10 @@ const MobileNav = ({ isAuth }: { isAuth: boolean }) => {
                                 <li>
                                     <Link
                                         onClick={() =>
-                                            closeOnCurrent('/sign-in')
+                                            closeOnCurrent('/api/auth/login')
                                         }
                                         className='flex items-center w-full font-semibold'
-                                        href='/sign-in'>
+                                        href='/api/auth/login'>
                                         Sign in
                                     </Link>
                                 </li>
@@ -85,7 +85,7 @@ const MobileNav = ({ isAuth }: { isAuth: boolean }) => {
                                 <li>
                                     <Link
                                         className='flex items-center w-full font-semibold'
-                                        href='/sign-out'>
+                                        href='/api/auth/logout'>
                                         Sign out
                                     </Link>
                                 </li>

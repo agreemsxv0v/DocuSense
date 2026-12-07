@@ -28,7 +28,7 @@ const onUploadComplete = async ({
   file: {
     key: string
     name: string
-    url: string
+    ufsUrl: string
   }
   }) => {
   const isFileExist = await db.file.findFirst({
@@ -44,13 +44,13 @@ const onUploadComplete = async ({
           key: file.key,
           name: file.name,
           userId: metadata.userId,
-          url: `https://uploadthing-prod.s3.us-west-2.amazonaws.com/${file.key}`,
+          url: file.ufsUrl,
           uploadStatus: 'PROCESSING',
         },
       })
 
       try {
-        const response = await fetch(`https://uploadthing-prod.s3.us-west-2.amazonaws.com/${file.key}`)
+        const response = await fetch(file.ufsUrl)
 
         const blob = await response.blob()
 
@@ -81,21 +81,26 @@ const onUploadComplete = async ({
       }
 
         // vectorize and index entire document
-        
-        const pineconeIndex = pinecone.Index('bookbanter')
+        // Skipped until both keys are set: the PDF can be viewed, but not chatted with.
+        if (process.env.OPENAI_API_KEY && process.env.PINECONE_API_KEY) {
+          const pineconeIndex = pinecone.Index('bookbanter')
 
-        const embeddings = new OpenAIEmbeddings({
-          openAIApiKey: process.env.OPENAI_API_KEY,
-        })
+          const embeddings = new OpenAIEmbeddings({
+            openAIApiKey: process.env.OPENAI_API_KEY,
+          })
 
-        await PineconeStore.fromDocuments(
-          pageLevelDocs,
-          embeddings,
-          {
-            pineconeIndex,
-            namespace: createdFile.id,
-          }
-        )
+          await PineconeStore.fromDocuments(
+            pageLevelDocs,
+            embeddings,
+            {
+              pineconeIndex,
+              namespace: createdFile.id,
+            }
+          )
+        } else {
+          console.log('AI keys not set: skipping indexing for', createdFile.name)
+        }
+
         if (
         (isSubscribed && !isProExceeded) || (!isSubscribed && !isFreeExceeded)
       ) 
