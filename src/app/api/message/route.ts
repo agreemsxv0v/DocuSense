@@ -50,7 +50,7 @@ export const POST = async (req: NextRequest) => {
     })
 
     // const pinecone = await getPineconeClient()
-    const pineconeIndex = pinecone.Index('bookbanter')
+    const pineconeIndex = pinecone.Index('docusense')
 
     const vectorStore = await PineconeStore.fromExistingIndex(
         embeddings,

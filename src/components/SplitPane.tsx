@@ -1,0 +1,91 @@
+'use client'
+
+import {
+    CSSProperties,
+    KeyboardEvent,
+    PointerEvent,
+    ReactNode,
+    useEffect,
+    useRef,
+    useState,
+} from 'react'
+
+const STORAGE_KEY = 'docusense-chat-width'
+const DEFAULT_CHAT_PERCENT = 43
+const MIN_DOCUMENT_PX = 360
+const MIN_CHAT_PX = 300
+const KEY_STEP = 2
+
+/** Side-by-side panes with a draggable divider on large screens, stacked on small ones. */
+const SplitPane = ({ left, right }: { left: ReactNode; right: ReactNode }) => {
+    const containerRef = useRef<HTMLDivElement>(null)
+    const [chatPercent, setChatPercent] = useState(DEFAULT_CHAT_PERCENT)
+    const [isDragging, setIsDragging] = useState(false)
+
+    // restore the width chosen last time
+    useEffect(() => {
+        const saved = Number(localStorage.getItem(STORAGE_KEY))
+        if (saved > 0 && saved < 100) setChatPercent(saved)
+    }, [])
+
+    const resize = (percent: number) => {
+        const total = containerRef.current?.getBoundingClientRect().width
+        if (!total) return
+
+        const min = (MIN_CHAT_PX / total) * 100
+        const max = 100 - (MIN_DOCUMENT_PX / total) * 100
+        const next = Math.min(Math.max(percent, min), max)
+
+        setChatPercent(next)
+        localStorage.setItem(STORAGE_KEY, String(next))
+    }
+
+    const handlePointerMove = (e: PointerEvent) => {
+        if (!isDragging) return
+        const rect = containerRef.current!.getBoundingClientRect()
+        resize(((rect.right - e.clientX) / rect.width) * 100)
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+        e.preventDefault()
+        resize(chatPercent + (e.key === 'ArrowLeft' ? KEY_STEP : -KEY_STEP))
+    }
+
+    return (
+        <div
+            ref={containerRef}
+            style={{ '--chat-width': `${chatPercent}%` } as CSSProperties}
+            className={`mx-auto w-full grow lg:flex ${isDragging ? 'select-none' : ''}`}>
+            <div className='min-w-0 flex-1'>{left}</div>
+
+            <div
+                role='separator'
+                aria-orientation='vertical'
+                aria-label='Resize document and chat'
+                aria-valuenow={Math.round(chatPercent)}
+                tabIndex={0}
+                title='Drag to resize. Double-click to reset.'
+                onPointerDown={(e) => {
+                    e.preventDefault()
+                    e.currentTarget.setPointerCapture(e.pointerId)
+                    setIsDragging(true)
+                }}
+                onPointerMove={handlePointerMove}
+                onLostPointerCapture={() => setIsDragging(false)}
+                onDoubleClick={() => resize(DEFAULT_CHAT_PERCENT)}
+                onKeyDown={handleKeyDown}
+                className={`group hidden w-2 shrink-0 cursor-col-resize touch-none items-center justify-center border-x border-gray-200 hover:bg-blue-100 focus-visible:bg-blue-100 focus-visible:outline-none lg:flex ${
+                    isDragging ? 'bg-blue-100' : 'bg-gray-50'
+                }`}>
+                <span className='h-10 w-1 rounded-full bg-zinc-300 group-hover:bg-blue-500' />
+            </div>
+
+            <div className='h-[75vh] border-t border-gray-200 lg:h-auto lg:w-[var(--chat-width)] lg:shrink-0 lg:border-t-0'>
+                {right}
+            </div>
+        </div>
+    )
+}
+
+export default SplitPane

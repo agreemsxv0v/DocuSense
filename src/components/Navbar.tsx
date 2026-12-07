@@ -9,6 +9,7 @@ import {
 import { ArrowRight } from 'lucide-react'
 import UserAccountNav from './UserAccountNav'
 import MobileNav from './MobileNav'
+import Logo from './Logo'
 
 const Navbar = async () => {
     const { getUser } = getKindeServerSession()
@@ -20,8 +21,8 @@ const Navbar = async () => {
                 <div className='flex h-14 items-center justify-between border-b border-zinc-200'>
                     <Link
                         href='/'
-                        className='flex z-40 font-semibold'>
-                        <span>BookBanter.</span>
+                        className='flex z-40 items-center'>
+                        <Logo />
                     </Link>
 
                     <MobileNav isAuth={!!user} />

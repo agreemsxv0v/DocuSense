@@ -18,7 +18,7 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
             <div
                 ref={ref}
                 className={cn(
-                    'relative flex h-6 w-6 aspect-square items-center justify-center',
+                    'relative flex h-6 w-6 shrink-0 aspect-square items-center justify-center',
                     {
                         'order-2 bg-blue-600 rounded-sm':
                             message.isUserMessage,
@@ -35,7 +35,7 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
             </div>
             <div
                 className={cn(
-                    'flex flex-col space-y-2 text-base max-w-md mx-2',
+                    'flex min-w-0 max-w-[85%] flex-col space-y-2 text-base mx-2',
                     {
                         'order-1 items-end': message.isUserMessage,
                         'order-2 items-start': !message.isUserMessage,
@@ -43,7 +43,7 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                 )}>
                 <div
                     className={cn(
-                        'px-4 py-2 rounded-lg inline-block',
+                        'px-4 py-2 rounded-lg inline-block max-w-full break-words',
                         {
                             'bg-blue-600 text-white':
                                 message.isUserMessage,
@@ -59,7 +59,7 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                     )}>
                     {typeof message.text === 'string' ? (
                         <ReactMarkdown
-                            className={cn('prose', {
+                            className={cn('prose max-w-none prose-pre:overflow-x-auto', {
                                 'text-zinc-50': message.isUserMessage,
                             })}
                         >
