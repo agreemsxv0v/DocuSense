@@ -58,7 +58,7 @@ const Messages = ({ fileId }: MessagesProps) => {
     }, [entry, fetchNextPage])
 
     return (
-        <div className='flex max-h-[calc(100vh-3.5rem-5rem)] border-zinc-200 flex-1 flex-col-reverse gap-4 p-3 overflow-y-auto scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch'>
+        <div className='flex max-h-[calc(100vh-3.5rem-5rem)] border-zinc-200 dark:border-zinc-800 flex-1 flex-col-reverse gap-4 p-3 overflow-y-auto scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch'>
             {combinedMessages && combinedMessages.length > 0 ? (
                 combinedMessages.map((message, i) => {
                     const isNextMessageSamePerson = combinedMessages[i - 1]?.isUserMessage === combinedMessages[i]?.isUserMessage
@@ -95,7 +95,7 @@ const Messages = ({ fileId }: MessagesProps) => {
                     <h3 className='font-semibold text-xl'>
                         You&apos;re all set!
                     </h3>
-                    <p className='text-zinc-500 text-sm'>
+                    <p className='text-zinc-500 dark:text-zinc-400 text-sm'>
                         Ask your first question to get started.
                     </p>
                 </div>

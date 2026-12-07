@@ -75,13 +75,13 @@ const SplitPane = ({ left, right }: { left: ReactNode; right: ReactNode }) => {
                 onLostPointerCapture={() => setIsDragging(false)}
                 onDoubleClick={() => resize(DEFAULT_CHAT_PERCENT)}
                 onKeyDown={handleKeyDown}
-                className={`group hidden w-2 shrink-0 cursor-col-resize touch-none items-center justify-center border-x border-gray-200 hover:bg-blue-100 focus-visible:bg-blue-100 focus-visible:outline-none lg:flex ${
-                    isDragging ? 'bg-blue-100' : 'bg-gray-50'
+                className={`group hidden w-2 shrink-0 cursor-col-resize touch-none items-center justify-center border-x border-gray-200 dark:border-zinc-800 hover:bg-blue-100 dark:hover:bg-blue-950 focus-visible:bg-blue-100 dark:focus-visible:bg-blue-950 focus-visible:outline-none lg:flex ${
+                    isDragging ? 'bg-blue-100 dark:bg-blue-950' : 'bg-gray-50 dark:bg-zinc-950'
                 }`}>
-                <span className='h-10 w-1 rounded-full bg-zinc-300 group-hover:bg-blue-500' />
+                <span className='h-10 w-1 rounded-full bg-zinc-300 dark:bg-zinc-600 group-hover:bg-blue-500' />
             </div>
 
-            <div className='h-[75vh] border-t border-gray-200 lg:h-auto lg:w-[var(--chat-width)] lg:shrink-0 lg:border-t-0'>
+            <div className='h-[75vh] border-t border-gray-200 dark:border-zinc-800 lg:h-auto lg:w-[var(--chat-width)] lg:shrink-0 lg:border-t-0'>
                 {right}
             </div>
         </div>

@@ -1,6 +1,6 @@
 "use client"
 
-import { ChevronDown, ChevronUp, Loader2, RotateCw, Search } from "lucide-react";
+import { ChevronDown, ChevronUp, Contrast, Loader2, RotateCw, Search } from "lucide-react";
 import { Document, Page, pdfjs } from "react-pdf"
 
 import 'react-pdf/dist/Page/AnnotationLayer.css';
@@ -41,6 +41,8 @@ const PdfRenderer = ({ url }: PdfRendererProps) => {
     const [rotation, setRotation] = useState<number>(0)
     const [renderedScale, setRenderedScale] = useState<number | null>(null)
 
+    const [originalColours, setOriginalColours] = useState(false)
+
     const isLoading = renderedScale !== scale
 
     const CustomPageValidator = z.object({
@@ -76,8 +78,8 @@ const PdfRenderer = ({ url }: PdfRendererProps) => {
     }
 
     return (
-        <div className='w-full min-w-0 bg-white rounded-md shadow flex flex-col items-center'>
-            <div className='h-10 w-full border-b border-zinc-100 flex items-center justify-between px-2'>
+        <div className='w-full min-w-0 bg-white dark:bg-zinc-900 rounded-md shadow flex flex-col items-center'>
+            <div className='h-10 w-full border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between px-2'>
                 <div className='flex items-center gap-0.5 sm:gap-1.5'>
                     <Button
                         disabled={currPage <= 1}
@@ -106,7 +108,7 @@ const PdfRenderer = ({ url }: PdfRendererProps) => {
                                 }
                             }}
                         />
-                        <p className="text-zinc-700 text-sm space-x-1">
+                        <p className="text-zinc-700 dark:text-zinc-300 text-sm space-x-1">
                             <span>/</span>
                             <span>{numPages ?? " X"}</span>
                         </p>
@@ -160,13 +162,23 @@ const PdfRenderer = ({ url }: PdfRendererProps) => {
                         <RotateCw className='h-4 w-4' />
                     </Button>
 
-                    <PdfFullscreen fileUrl={url} />
+                    <Button
+                        onClick={() => setOriginalColours((prev) => !prev)}
+                        variant='ghost'
+                        className='hidden h-8 px-2 dark:inline-flex sm:px-3'
+                        aria-pressed={originalColours}
+                        aria-label='original page colours'
+                        title={originalColours ? 'Darken pages' : 'Show original colours'}>
+                        <Contrast className='h-4 w-4' />
+                    </Button>
+
+                    <PdfFullscreen fileUrl={url} darkPages={!originalColours} />
                 </div>
             </div>
 
             <div className='flex-1 w-full min-w-0 max-h-screen'>
                 <SimpleBar autoHide={false} className="max-h-[60vh] lg:max-h-[calc(100vh-9rem)]">
-                    <div ref={ref}>
+                    <div ref={ref} className={cn(!originalColours && 'pdf-dark')}>
                         <Document
                             loading={
                                 <div className='flex justify-center'>

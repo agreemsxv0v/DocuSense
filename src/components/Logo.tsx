@@ -17,7 +17,7 @@ const Logo = () => (
                 d='M9 9h14M9 14h14M9 19h8'
             />
         </svg>
-        <span className='text-lg font-bold tracking-tight text-zinc-900'>
+        <span className='text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100'>
             Docu<span className='text-blue-600'>Sense</span>
         </span>
     </span>

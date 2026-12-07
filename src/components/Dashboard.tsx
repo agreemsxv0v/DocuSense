@@ -48,8 +48,8 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
 
     return (
         <main className='mx-auto max-w-7xl md:p-10'>
-            <div className='mt-8 flex flex-col items-start justify-between gap-4 border-b border-gray-200 pb-5 sm:flex-row sm:items-center sm:gap-0'>
-                <h1 className='mb-3 font-bold text-5xl text-gray-900'>
+            <div className='mt-8 flex flex-col items-start justify-between gap-4 border-b border-gray-200 dark:border-zinc-800 pb-5 sm:flex-row sm:items-center sm:gap-0'>
+                <h1 className='mb-3 font-bold text-5xl text-gray-900 dark:text-zinc-100'>
                     My Files
                 </h1>
                 <Search search={query} />
@@ -58,7 +58,7 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
 
             {/* display all user files */}
             {files && files?.length !== 0 ? (
-                <ul className='mt-8 grid grid-cols-1 gap-6 divide-y divide-zinc-200 md:grid-cols-2 lg:grid-cols-3'>
+                <ul className='mt-8 grid grid-cols-1 gap-6 divide-y divide-zinc-200 dark:divide-zinc-800 md:grid-cols-2 lg:grid-cols-3'>
                     {files
                         .sort(
                             (a, b) =>
@@ -68,7 +68,7 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
                         .map((file) => (
                             <li
                                 key={file.id}
-                                className='col-span-1 divide-y divide-gray-200 rounded-lg bg-white shadow transition hover:shadow-lg'>
+                                className='col-span-1 divide-y divide-gray-200 dark:divide-zinc-800 rounded-lg bg-white dark:bg-zinc-900 shadow transition hover:shadow-lg'>
                                 <Link
                                     href={`/dashboard/${file.id}`}
                                     className='flex flex-col gap-2'>
@@ -76,7 +76,7 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
                                         <div className='h-10 w-10 flex-shrink-0 rounded-full bg-gradient-to-r from-cyan-500 to-blue-500' />
                                         <div className='flex-1 truncate'>
                                             <div className='flex items-center space-x-3'>
-                                                <h3 className='truncate text-lg font-medium text-zinc-900'>
+                                                <h3 className='truncate text-lg font-medium text-zinc-900 dark:text-zinc-100'>
                                                     {file.name}
                                                 </h3>
                                             </div>
@@ -84,7 +84,7 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
                                     </div>
                                 </Link>
 
-                                <div className='px-6 mt-4 grid grid-cols-3 place-items-center py-2 gap-6 text-xs text-zinc-500'>
+                                <div className='px-6 mt-4 grid grid-cols-3 place-items-center py-2 gap-6 text-xs text-zinc-500 dark:text-zinc-400'>
                                     <div className='flex items-center gap-2'>
                                         <Plus className='h-4 w-4' />
                                         {format(
@@ -119,7 +119,7 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
                 <Skeleton height={100} className='my-2' count={3} />
             ) : (
                 <div className='mt-16 flex flex-col items-center gap-2'>
-                    <Ghost className='h-8 w-8 text-zinc-800' />
+                    <Ghost className='h-8 w-8 text-zinc-800 dark:text-zinc-200' />
                     <h3 className='font-semibold text-xl'>
                         Pretty empty around here
                     </h3>

@@ -90,7 +90,7 @@ const Page = async () => {
           <h1 className='text-6xl font-bold sm:text-7xl'>
             Pricing
           </h1>
-          <p className='mt-5 text-gray-600 sm:text-lg'>
+          <p className='mt-5 text-gray-600 dark:text-zinc-400 sm:text-lg'>
             Whether you&apos;re just trying out our service
             or need more, we&apos;ve got you covered.
           </p>
@@ -109,11 +109,11 @@ const Page = async () => {
                   <div
                     key={plan}
                     className={cn(
-                      'relative rounded-2xl bg-white shadow-lg',
+                      'relative rounded-2xl bg-white dark:bg-zinc-900 shadow-lg',
                       {
-                        'border-2 border-blue-600 shadow-blue-200':
+                        'border-2 border-blue-600 shadow-blue-200 dark:shadow-blue-950':
                           plan === 'Pro',
-                        'border border-gray-200':
+                        'border border-gray-200 dark:border-zinc-800':
                           plan !== 'Pro',
                       }
                     )}>
@@ -127,18 +127,18 @@ const Page = async () => {
                       <h3 className='my-3 text-center font-display text-3xl font-bold'>
                         {plan}
                       </h3>
-                      <p className='text-gray-500'>
+                      <p className='text-gray-500 dark:text-zinc-400'>
                         {tagline}
                       </p>
                       <p className='my-5 font-display text-6xl font-semibold'>
                         ₹ {price}
                       </p>
-                      <p className='text-gray-500'>
+                      <p className='text-gray-500 dark:text-zinc-400'>
                         per month
                       </p>
                     </div>
 
-                    <div className='flex h-20 items-center justify-center border-b border-t border-gray-200 bg-gray-50'>
+                    <div className='flex h-20 items-center justify-center border-b border-t border-gray-200 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-950'>
                       <div className='flex items-center space-x-1'>
                         <p>
                           {quota.toLocaleString()} PDFs/mo
@@ -147,7 +147,7 @@ const Page = async () => {
 
                         <Tooltip delayDuration={300}>
                           <TooltipTrigger className='cursor-default ml-1.5'>
-                            <HelpCircle className='h-4 w-4 text-zinc-500' />
+                            <HelpCircle className='h-4 w-4 text-zinc-500 dark:text-zinc-400' />
                           </TooltipTrigger>
                           <TooltipContent className='w-80 p-2'>
                             How many PDFs you can upload per
@@ -174,7 +174,7 @@ const Page = async () => {
                               <div className='flex items-center space-x-1'>
                                 <p
                                   className={cn(
-                                    'text-gray-600',
+                                    'text-gray-600 dark:text-zinc-400',
                                     {
                                       'text-gray-400':
                                         negative,
@@ -185,7 +185,7 @@ const Page = async () => {
                                 <Tooltip
                                   delayDuration={300}>
                                   <TooltipTrigger className='cursor-default ml-1.5'>
-                                    <HelpCircle className='h-4 w-4 text-zinc-500' />
+                                    <HelpCircle className='h-4 w-4 text-zinc-500 dark:text-zinc-400' />
                                   </TooltipTrigger>
                                   <TooltipContent className='w-80 p-2'>
                                     {footnote}
@@ -195,7 +195,7 @@ const Page = async () => {
                             ) : (
                               <p
                                 className={cn(
-                                  'text-gray-600',
+                                  'text-gray-600 dark:text-zinc-400',
                                   {
                                     'text-gray-400':
                                       negative,
@@ -208,7 +208,7 @@ const Page = async () => {
                         )
                       )}
                     </ul>
-                    <div className='border-t border-gray-200' />
+                    <div className='border-t border-gray-200 dark:border-zinc-800' />
                     <div className='p-5'>
                       {plan === 'Free' ? (
                         <Link

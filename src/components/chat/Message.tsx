@@ -45,9 +45,9 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                     className={cn(
                         'px-4 py-2 rounded-lg inline-block max-w-full break-words',
                         {
-                            'bg-blue-600 text-white':
+                            'bg-blue-100 text-blue-950 dark:bg-blue-500/20 dark:text-blue-50':
                                 message.isUserMessage,
-                            'bg-gray-200 text-gray-900':
+                            'bg-gray-200 dark:bg-zinc-800 text-gray-900 dark:text-zinc-100':
                                 !message.isUserMessage,
                             'rounded-br-none':
                                 !isNextMessageSamePerson &&
@@ -59,8 +59,8 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                     )}>
                     {typeof message.text === 'string' ? (
                         <ReactMarkdown
-                            className={cn('prose max-w-none prose-pre:overflow-x-auto', {
-                                'text-zinc-50': message.isUserMessage,
+                            className={cn('prose dark:prose-invert max-w-none prose-pre:overflow-x-auto', {
+                                'text-blue-950 dark:text-blue-50': message.isUserMessage,
                             })}
                         >
                             {message.text}
@@ -73,8 +73,8 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                             className={cn(
                                 'text-xs select-none mt-2 w-full text-right',
                                 {
-                                    'text-zinc-500': !message.isUserMessage,
-                                    'text-blue-300': message.isUserMessage,
+                                    'text-zinc-500 dark:text-zinc-400': !message.isUserMessage,
+                                    'text-blue-500 dark:text-blue-300': message.isUserMessage,
                                 }
                             )}>
                             {format(

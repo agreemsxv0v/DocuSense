@@ -13,10 +13,12 @@ import { Toaster } from '@/components/ui/toaster'
 const inter = Inter({ subsets: ['latin'] })
 
 export const viewport = {
-  themeColor: '#FFF',
+  themeColor: '#0a0a0a',
 }
 
 export const metadata = constructMetadata()
+
+const themeScript = `try { if (localStorage.getItem('theme') === 'light') document.documentElement.classList.remove('dark') } catch {}`
 
 export default function RootLayout({
   children,
@@ -24,9 +26,10 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" className='light'>
+    <html lang="en" className='dark' suppressHydrationWarning>
       <Providers>
         <body className={cn('min-h-screen font-sans antialiased grainy', inter.className)}>
+          <script dangerouslySetInnerHTML={{ __html: themeScript }} />
           <Toaster />
           <Navbar />
           {children}
