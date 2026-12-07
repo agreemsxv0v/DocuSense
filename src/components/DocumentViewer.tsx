@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import DOMPurify from 'dompurify'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Table2 } from 'lucide-react'
 
 import {
   FileExtension,
@@ -10,7 +10,6 @@ import {
   docxToHtml,
   readSheets,
 } from '@/lib/documents'
-import { Button } from './ui/button'
 
 const MAX_ROWS = 500
 
@@ -43,16 +42,32 @@ const SheetTable = ({ sheets }: { sheets: Sheet[] }) => {
   return (
     <div>
       {sheets.length > 1 ? (
-        <div className='mb-3 flex flex-wrap gap-2'>
-          {sheets.map((sheet, i) => (
-            <Button
-              key={sheet.name}
-              size='sm'
-              variant={i === active ? 'default' : 'secondary'}
-              onClick={() => setActive(i)}>
-              {sheet.name}
-            </Button>
-          ))}
+        <div className='mb-3 inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-zinc-100 p-1'>
+          {sheets.map((sheet, i) => {
+            const isActive = i === active
+            return (
+              <button
+                key={sheet.name}
+                type='button'
+                aria-pressed={isActive}
+                onClick={() => setActive(i)}
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold tracking-wide transition ${
+                  isActive
+                    ? 'bg-white text-blue-600 shadow-sm'
+                    : 'text-zinc-500 hover:bg-white/60 hover:text-zinc-800'
+                }`}>
+                <Table2 className='h-3.5 w-3.5' />
+                {sheet.name}
+                <span
+                  className={`rounded-full px-1.5 text-[10px] ${
+                    isActive ? 'bg-blue-50 text-blue-600' : 'bg-zinc-200 text-zinc-500'
+                  }`}>
+                  {/* the first row holds the column titles */}
+                  {Math.max(sheet.rows.length - 1, 0)}
+                </span>
+              </button>
+            )
+          })}
         </div>
       ) : null}
 

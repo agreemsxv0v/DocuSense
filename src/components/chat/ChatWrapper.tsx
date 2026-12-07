@@ -34,9 +34,9 @@ const ChatWrapper = ({ fileId, isSubscribed }: ChatWrapperProps) => {
 
     if (isLoading)
         return (
-            <div className="relative min-h-full bg-zinc-50 flex divide-y divide-zinc-200 flex-col justify-between gap-2">
-                <div className="flex-1 flex justify-center items-center flex-col mb-28">
-                    <div className="flex flex-col items-center gap-2">
+            <div className="relative min-h-full bg-zinc-50 flex flex-col justify-between gap-2">
+                <div className="flex-1 flex justify-center items-center flex-col mb-20">
+                    <div className="flex flex-col items-center gap-2 px-4 text-center">
                         <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />
                         <h3 className="font-semibold text-xl">Loading...</h3>
                         <p className="text-zinc-500 text-sm">
@@ -51,9 +51,9 @@ const ChatWrapper = ({ fileId, isSubscribed }: ChatWrapperProps) => {
 
     if (data?.status === "PROCESSING")
         return (
-            <div className="relative min-h-full bg-zinc-50 flex divide-y divide-zinc-200 flex-col justify-between gap-2">
-                <div className="flex-1 flex justify-center items-center flex-col mb-28">
-                    <div className="flex flex-col items-center gap-2">
+            <div className="relative min-h-full bg-zinc-50 flex flex-col justify-between gap-2">
+                <div className="flex-1 flex justify-center items-center flex-col mb-20">
+                    <div className="flex flex-col items-center gap-2 px-4 text-center">
                         <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />
                         <h3 className="font-semibold text-xl">Processing file...</h3>
                         <p className="text-zinc-500 text-sm">This won&apos;t take long.</p>
@@ -66,9 +66,9 @@ const ChatWrapper = ({ fileId, isSubscribed }: ChatWrapperProps) => {
 
     if (data?.status === "FAILED")
         return (
-            <div className="relative min-h-full bg-zinc-50 flex divide-y divide-zinc-200 flex-col justify-between gap-2">
-                <div className="flex-1 flex justify-center items-center flex-col mb-28">
-                    <div className="flex flex-col items-center gap-2">
+            <div className="relative min-h-full bg-zinc-50 flex flex-col justify-between gap-2">
+                <div className="flex-1 flex justify-center items-center flex-col mb-20">
+                    <div className="flex flex-col items-center gap-2 px-4 text-center">
                         <XCircle className="h-8 w-8 text-red-500" />
                         <h3 className="font-semibold text-xl">Couldn&apos;t process this file</h3>
                         <p className='text-zinc-500 text-sm'>
@@ -92,7 +92,7 @@ const ChatWrapper = ({ fileId, isSubscribed }: ChatWrapperProps) => {
                             If yours is within these limits, the file may be damaged
                             or processing failed. Please try again.
                         </p>
-                        <div className="flex">
+                        <div className="flex flex-wrap justify-center">
                             <Link
                                 href="/dashboard"
                                 className={`
@@ -129,8 +129,8 @@ const ChatWrapper = ({ fileId, isSubscribed }: ChatWrapperProps) => {
 
     return (
         <ChatContextProvider fileId={fileId}>
-            <div className="relative min-h-full bg-zinc-50 flex divide-y divide-zinc-200 flex-col justify-between gap-2">
-                <div className="flex-1 justify-between flex flex-col mb-28">
+            <div className="relative min-h-full bg-zinc-50 flex flex-col justify-between gap-2">
+                <div className="flex-1 justify-between flex flex-col mb-20">
                     <Messages fileId={fileId} />
                 </div>
 

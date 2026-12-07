@@ -32,7 +32,7 @@ const PdfFullscreen = ({ fileUrl }: PdfFullscreenProps) => {
                 asChild>
                 <Button
                     variant='ghost'
-                    className='gap-1.5'
+                    className='h-8 gap-1.5 px-2 sm:px-3'
                     aria-label='fullscreen'>
                     <Expand className='h-4 w-4' />
                 </Button>

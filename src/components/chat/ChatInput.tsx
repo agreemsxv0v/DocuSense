@@ -16,9 +16,9 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
 
     return (
         <div className='absolute bottom-0 left-0 w-full'>
-            <div className='mx-2 flex flex-row gap-3 md:mx-4 md:last:mb-6 lg:mx-auto lg:max-w-2xl xl:max-w-3xl'>
-                <div className='relative flex h-full flex-1 items-stretch md:flex-col'>
-                    <div className='relative flex flex-col w-full flex-grow p-4'>
+            <div className='mx-2 flex flex-row gap-3 md:mx-4 md:last:mb-3'>
+                <div className='relative flex h-full min-w-0 flex-1 items-stretch md:flex-col'>
+                    <div className='relative flex flex-col w-full flex-grow py-3'>
                         <div className='relative'>
                             <Textarea
                                 rows={1}
@@ -37,12 +37,12 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                     }
                                 }}
                                 placeholder='Enter your question...'
-                                className='resize-none pr-12 text-base py-3 scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch'
+                                className='resize-none rounded-lg py-2.5 pr-12 text-base sm:text-sm focus-visible:border-blue-500 focus-visible:ring-0 focus-visible:ring-offset-0 scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch'
                             />
 
                             <Button
                                 disabled={isLoading || isDisabled}
-                                className='absolute bottom-1.5 right-[8px]'
+                                className='absolute bottom-[5px] right-[5px] h-8 w-8 p-0'
                                 aria-label='send message'
                                 onClick={() => {
                                     addMessage()
