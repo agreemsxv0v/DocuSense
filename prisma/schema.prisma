@@ -13,6 +13,8 @@ datasource db {
 model User {
   id    String @id @unique //matches kinde user id
   email String @unique
+  // profile picture the user uploaded
+  imageUrl String?
 
   File    File[]
   Message Message[]
@@ -35,6 +37,8 @@ model File {
   name String
 
   uploadStatus UploadStatus @default(PENDING)
+  // current step while PROCESSING, for the progress list
+  processingStage String?
 
   url      String
   key      String

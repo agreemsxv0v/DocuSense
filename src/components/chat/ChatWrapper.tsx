@@ -11,27 +11,30 @@ import {
 import ChatInput from "./ChatInput";
 import { trpc } from "@/app/_trpc/client";
 import Messages from "./Messages";
+import StepList from "../StepList";
 import { buttonVariants } from "../ui/button";
 import Link from "next/link";
 import { ChatContextProvider } from "./ChatContext";
 import { PLANS } from "@/config/stripe";
+
+type FileStatus = {
+    status: "PENDING" | "PROCESSING" | "FAILED" | "SUCCESS";
+    stage?: string | null;
+};
+
+const PROCESSING_STEPS = ["File uploaded", "Reading the file", "Preparing it for chat", "Ready"];
 
 interface ChatWrapperProps {
     fileId: string;
     isSubscribed: boolean;
 }
 
-const ChatWrapper = ({ fileId, isSubscribed }: ChatWrapperProps) => {
-    const { data, isLoading } = trpc.getFileUploadStatus.useQuery(
-        {
-            fileId,
-        },
-        {
-            refetchInterval: (data) =>
-                data?.status === "SUCCESS" || data?.status === "FAILED" ? false : 500,
-        }
-    );
-
+const ChatPanel = ({
+    fileId,
+    isSubscribed,
+    data,
+    isLoading,
+}: ChatWrapperProps & { data?: FileStatus; isLoading: boolean }) => {
     if (isLoading)
         return (
             <div className="relative min-h-full bg-zinc-50 dark:bg-zinc-950 flex flex-col justify-between gap-2">
@@ -45,7 +48,7 @@ const ChatWrapper = ({ fileId, isSubscribed }: ChatWrapperProps) => {
                     </div>
                 </div>
 
-                <ChatInput isDisabled />
+                <ChatInput />
             </div>
         );
 
@@ -54,13 +57,17 @@ const ChatWrapper = ({ fileId, isSubscribed }: ChatWrapperProps) => {
             <div className="relative min-h-full bg-zinc-50 dark:bg-zinc-950 flex flex-col justify-between gap-2">
                 <div className="flex-1 flex justify-center items-center flex-col mb-20">
                     <div className="flex flex-col items-center gap-2 px-4 text-center">
-                        <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />
                         <h3 className="font-semibold text-xl">Processing file...</h3>
-                        <p className="text-zinc-500 dark:text-zinc-400 text-sm">This won&apos;t take long.</p>
+                        <StepList
+                            className="my-2"
+                            steps={PROCESSING_STEPS}
+                            current={data.stage === "INDEXING" ? 2 : 1}
+                        />
+                        <p className="text-zinc-500 dark:text-zinc-400 text-sm">You can type your question now.</p>
                     </div>
                 </div>
 
-                <ChatInput isDisabled />
+                <ChatInput />
             </div>
         );
 
@@ -128,15 +135,31 @@ const ChatWrapper = ({ fileId, isSubscribed }: ChatWrapperProps) => {
         );
 
     return (
-        <ChatContextProvider fileId={fileId}>
-            <div className="relative min-h-full bg-zinc-50 dark:bg-zinc-950 flex flex-col justify-between gap-2">
-                <div className="flex-1 justify-between flex flex-col mb-20">
-                    <Messages fileId={fileId} />
-                </div>
-
-                <ChatInput />
+        <div className="relative min-h-full bg-zinc-50 dark:bg-zinc-950 flex flex-col justify-between gap-2">
+            <div className="flex-1 justify-between flex flex-col mb-20">
+                <Messages fileId={fileId} />
             </div>
+
+            <ChatInput />
+        </div>
+    );
+};
+const ChatWrapper = (props: ChatWrapperProps) => {
+    const { data, isLoading } = trpc.getFileUploadStatus.useQuery(
+        {
+            fileId: props.fileId,
+        },
+        {
+            refetchInterval: (data) =>
+                data?.status === "SUCCESS" || data?.status === "FAILED" ? false : 500,
+        }
+    );
+
+    return (
+        <ChatContextProvider fileId={props.fileId} isReady={data?.status === "SUCCESS"}>
+            <ChatPanel {...props} data={data} isLoading={isLoading} />
         </ChatContextProvider>
     );
 };
+
 export default ChatWrapper;

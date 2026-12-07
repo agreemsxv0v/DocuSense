@@ -16,11 +16,12 @@ const MIN_DOCUMENT_PX = 360
 const MIN_CHAT_PX = 300
 const KEY_STEP = 2
 
-/** Side-by-side panes with a draggable divider on large screens, stacked on small ones. */
+/** Side-by-side panes with a draggable divider on large screens, tabs on small ones. */
 const SplitPane = ({ left, right }: { left: ReactNode; right: ReactNode }) => {
     const containerRef = useRef<HTMLDivElement>(null)
     const [chatPercent, setChatPercent] = useState(DEFAULT_CHAT_PERCENT)
     const [isDragging, setIsDragging] = useState(false)
+    const [tab, setTab] = useState<'document' | 'chat'>('chat')
 
     // restore the width chosen last time
     useEffect(() => {
@@ -57,7 +58,25 @@ const SplitPane = ({ left, right }: { left: ReactNode; right: ReactNode }) => {
             ref={containerRef}
             style={{ '--chat-width': `${chatPercent}%` } as CSSProperties}
             className={`mx-auto w-full grow lg:flex ${isDragging ? 'select-none' : ''}`}>
-            <div className='min-w-0 flex-1'>{left}</div>
+            <div className='flex h-11 gap-1 border-b border-gray-200 dark:border-zinc-800 p-1 lg:hidden'>
+                {(['document', 'chat'] as const).map((name) => (
+                    <button
+                        key={name}
+                        type='button'
+                        aria-pressed={tab === name}
+                        onClick={() => setTab(name)}
+                        className={`flex-1 rounded-md text-sm font-medium capitalize ${
+                            tab === name
+                                ? 'bg-blue-600 text-white'
+                                : 'text-zinc-500 dark:text-zinc-400'
+                        }`}>
+                        {name}
+                    </button>
+                ))}
+            </div>
+
+            {/* both stay on the page when hidden, so switching tabs loses nothing */}
+            <div className={`min-w-0 flex-1 lg:block ${tab === 'document' ? '' : 'hidden'}`}>{left}</div>
 
             <div
                 role='separator'
@@ -81,7 +100,8 @@ const SplitPane = ({ left, right }: { left: ReactNode; right: ReactNode }) => {
                 <span className='h-10 w-1 rounded-full bg-zinc-300 dark:bg-zinc-600 group-hover:bg-blue-500' />
             </div>
 
-            <div className='h-[75vh] border-t border-gray-200 dark:border-zinc-800 lg:h-auto lg:w-[var(--chat-width)] lg:shrink-0 lg:border-t-0'>
+            <div
+                className={`h-[calc(100dvh-3.5rem-2.75rem)] lg:block lg:h-auto lg:w-[var(--chat-width)] lg:shrink-0 ${tab === 'chat' ? '' : 'hidden'}`}>
                 {right}
             </div>
         </div>

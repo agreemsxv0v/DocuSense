@@ -1,0 +1,62 @@
+import { ExternalLink, FileText, Globe } from 'lucide-react'
+
+export type Source = {
+    from: 'document' | 'mixed' | 'general'
+    /** what to search for to check an answer from outside the document */
+    search?: string
+}
+
+// the model starts each answer with a line such as [[SOURCE: general | palindrome number]]
+const TAG = /^\s*\[\[SOURCE:\s*(document|mixed|general)\s*(?:\|([^\]\n]*))?\]\]\s*/i
+
+/** Separates the source line from the answer itself. */
+export const splitSource = (answer: string): { text: string; source?: Source } => {
+    const match = answer.match(TAG)
+
+    if (!match) {
+        // hide a source line that is still arriving
+        const isPartial = /^\s*\[(\[[^\]\n]*\]?)?$/.test(answer)
+        return { text: isPartial ? '' : answer }
+    }
+
+    return {
+        text: answer.slice(match[0].length),
+        source: {
+            from: match[1]!.toLowerCase() as Source['from'],
+            search: match[2]?.trim() || undefined,
+        },
+    }
+}
+
+const LABELS: Record<Source['from'], string> = {
+    document: 'From your document',
+    mixed: 'Partly from outside your document',
+    general: 'Not from your document (AI general knowledge)',
+}
+
+const SourceNote = ({ from, search }: Source) => {
+    const isOutside = from !== 'document'
+    const Icon = isOutside ? Globe : FileText
+
+    return (
+        <div
+            className={`mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-zinc-300 pt-1.5 text-xs dark:border-zinc-700 ${isOutside ? 'text-amber-700 dark:text-amber-400' : 'text-zinc-500 dark:text-zinc-400'}`}>
+            <span className='flex items-center gap-1.5'>
+                <Icon className='h-3.5 w-3.5 shrink-0' />
+                {LABELS[from]}
+            </span>
+            {isOutside && search ? (
+                <a
+                    href={`https://www.google.com/search?q=${encodeURIComponent(search)}`}
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    className='flex items-center gap-1 underline'>
+                    Check on the web
+                    <ExternalLink className='h-3 w-3' />
+                </a>
+            ) : null}
+        </div>
+    )
+}
+
+export default SourceNote

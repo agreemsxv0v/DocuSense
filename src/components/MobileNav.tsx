@@ -5,7 +5,8 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
-const MobileNav = ({ isAuth }: { isAuth: boolean }) => {
+/** Menu for visitors on phones. Signed-in users have the account menu instead. */
+const MobileNav = () => {
     const [isOpen, setOpen] = useState<boolean>(false)
 
     const toggleOpen = () => setOpen(prev => !prev)
@@ -25,72 +26,51 @@ const MobileNav = ({ isAuth }: { isAuth: boolean }) => {
 
     return (
         <div className='sm:hidden'>
-            <Menu
+            <button
+                type='button'
                 onClick={toggleOpen}
-                className='relative z-50 h-5 w-5 text-zinc-700 dark:text-zinc-300'
-            />
+                aria-label='menu'
+                aria-expanded={isOpen}
+                className='relative z-50 -m-2 flex p-2'>
+                <Menu className='h-5 w-5 text-zinc-700 dark:text-zinc-300' />
+            </button>
 
             {isOpen ? (
                 <div className='fixed animate-in slide-in-from-top-5 fade-in-20 inset-0 z-0 w-full'>
                     <ul className='absolute bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 shadow-xl grid w-full gap-3 px-10 pt-20 pb-8'>
-                        {!isAuth ? (
-                            <>
-                                <li>
-                                    <Link
-                                        onClick={() =>
-                                            closeOnCurrent('/api/auth/register')
-                                        }
-                                        className='flex items-center w-full font-semibold text-green-600'
-                                        href='/api/auth/register'>
-                                        Get started
-                                        <ArrowRight className='ml-2 h-5 w-5' />
-                                    </Link>
-                                </li>
-                                <li className='my-3 h-px w-full bg-gray-300 dark:bg-zinc-700' />
-                                <li>
-                                    <Link
-                                        onClick={() =>
-                                            closeOnCurrent('/api/auth/login')
-                                        }
-                                        className='flex items-center w-full font-semibold'
-                                        href='/api/auth/login'>
-                                        Sign in
-                                    </Link>
-                                </li>
-                                <li className='my-3 h-px w-full bg-gray-300 dark:bg-zinc-700' />
-                                <li>
-                                    <Link
-                                        onClick={() =>
-                                            closeOnCurrent('/pricing')
-                                        }
-                                        className='flex items-center w-full font-semibold'
-                                        href='/pricing'>
-                                        Pricing
-                                    </Link>
-                                </li>
-                            </>
-                        ) : (
-                            <>
-                                <li>
-                                    <Link
-                                        onClick={() =>
-                                            closeOnCurrent('/dashboard')
-                                        }
-                                        className='flex items-center w-full font-semibold'
-                                        href='/dashboard'>
-                                        Dashboard
-                                    </Link>
-                                </li>
-                                <li className='my-3 h-px w-full bg-gray-300 dark:bg-zinc-700' />
-                                <li>
-                                    <Link
-                                        className='flex items-center w-full font-semibold'
-                                        href='/api/auth/logout'>
-                                        Sign out
-                                    </Link>
-                                </li>
-                            </>
-                        )}
+                        <li>
+                            <Link
+                                onClick={() =>
+                                    closeOnCurrent('/api/auth/register')
+                                }
+                                className='flex items-center w-full font-semibold text-green-600'
+                                href='/api/auth/register'>
+                                Get started
+                                <ArrowRight className='ml-2 h-5 w-5' />
+                            </Link>
+                        </li>
+                        <li className='my-3 h-px w-full bg-gray-300 dark:bg-zinc-700' />
+                        <li>
+                            <Link
+                                onClick={() =>
+                                    closeOnCurrent('/api/auth/login')
+                                }
+                                className='flex items-center w-full font-semibold'
+                                href='/api/auth/login'>
+                                Sign in
+                            </Link>
+                        </li>
+                        <li className='my-3 h-px w-full bg-gray-300 dark:bg-zinc-700' />
+                        <li>
+                            <Link
+                                onClick={() =>
+                                    closeOnCurrent('/pricing')
+                                }
+                                className='flex items-center w-full font-semibold'
+                                href='/pricing'>
+                                Pricing
+                            </Link>
+                        </li>
                     </ul>
                 </div>
             ) : null}

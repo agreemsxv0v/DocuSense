@@ -75,10 +75,15 @@ export const extractText = async (
   const sheets = await readSheets(blob, extension)
   return sheets
     .map(({ name, rows: [header = [], ...rows] }) => {
-      const lines = rows.map((row) =>
-        row.map((cell, i) => `${header[i] ?? ''}: ${cell}`).join(', ')
+      const lines = rows.map(
+        (row, n) =>
+          `Row ${n + 1} - ${row.map((cell, i) => `${header[i] ?? ''}: ${cell}`).join(', ')}`
       )
-      return [`Sheet: ${name}`, `Columns: ${header.join(', ')}`, ...lines].join('\n')
+      return [
+        `Sheet: ${name} (${rows.length} data rows)`,
+        `Columns: ${header.join(', ')}`,
+        ...lines,
+      ].join('\n')
     })
     .join('\n\n')
 }

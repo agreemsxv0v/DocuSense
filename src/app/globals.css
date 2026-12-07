@@ -108,3 +108,36 @@
 .dark .pdf-dark .react-pdf__Page {
   filter: invert(0.9) hue-rotate(180deg);
 }
+
+/* the logo turns in 3D and bobs while an answer is being written */
+.logo-answering {
+  animation: logo-spin 1.6s ease-in-out infinite;
+}
+
+@keyframes logo-spin {
+  0% {
+    transform: perspective(100px) translateY(0) rotateY(0deg) scale(1);
+    filter: drop-shadow(0 0 0 rgb(59 130 246 / 0));
+  }
+  50% {
+    transform: perspective(100px) translateY(-5px) rotateY(180deg) scale(1.15);
+    filter: drop-shadow(0 4px 6px rgb(59 130 246 / 0.8));
+  }
+  100% {
+    transform: perspective(100px) translateY(0) rotateY(360deg) scale(1);
+    filter: drop-shadow(0 0 0 rgb(59 130 246 / 0));
+  }
+}
+
+/* for people who have turned animations off */
+@media (prefers-reduced-motion: reduce) {
+  .logo-answering {
+    animation: logo-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes logo-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}

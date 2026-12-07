@@ -137,7 +137,7 @@ const PdfRenderer = ({ url }: PdfRendererProps) => {
                                 className='h-8 gap-1.5 px-2 sm:px-3'
                                 aria-label='zoom'
                                 variant='ghost'>
-                                <Search className='h-4 w-4' />
+                                <Search className='hidden h-4 w-4 sm:block' />
                                 {scale * 100}%
                                 <ChevronDown className='h-3 w-3 opacity-50' />
                             </Button>
@@ -177,9 +177,11 @@ const PdfRenderer = ({ url }: PdfRendererProps) => {
             </div>
 
             <div className='flex-1 w-full min-w-0 max-h-screen'>
-                <SimpleBar autoHide={false} className="max-h-[60vh] lg:max-h-[calc(100vh-9rem)]">
+                <SimpleBar autoHide={false} className="max-h-[calc(100dvh-10.25rem)] lg:max-h-[calc(100vh-9rem)]">
                     <div ref={ref} className={cn(!originalColours && 'pdf-dark')}>
                         <Document
+                            externalLinkTarget='_blank'
+                            externalLinkRel='noopener noreferrer'
                             loading={
                                 <div className='flex justify-center'>
                                     <Loader2 className='my-24 h-6 w-6 animate-spin' />

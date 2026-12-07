@@ -1,8 +1,9 @@
 import { trpc } from "@/app/_trpc/client"
 import { INFINITE_QUERY_LIMIT } from "@/config/infinite-query"
-import { Loader2, MessageSquare } from "lucide-react"
+import { MessageSquare } from "lucide-react"
 import Skeleton from "react-loading-skeleton"
 import Message from "./Message"
+import AnswerProgress from "./AnswerProgress"
 import { useContext, useEffect, useRef } from "react"
 import { ChatContext } from "./ChatContext"
 import { useIntersection } from '@mantine/hooks'
@@ -32,11 +33,7 @@ const Messages = ({ fileId }: MessagesProps) => {
         createdAt: new Date().toISOString(),
         id: 'loading-message',
         isUserMessage: false,
-        text: (
-            <span className='flex h-full items-center justify-center'>
-                <Loader2 className='h-4 w-4 animate-spin' />
-            </span>
-        ),
+        text: <AnswerProgress />,
     }
 
     const combinedMessages = [
@@ -58,7 +55,7 @@ const Messages = ({ fileId }: MessagesProps) => {
     }, [entry, fetchNextPage])
 
     return (
-        <div className='flex max-h-[calc(100vh-3.5rem-5rem)] border-zinc-200 dark:border-zinc-800 flex-1 flex-col-reverse gap-4 p-3 overflow-y-auto scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch'>
+        <div className='flex max-h-[calc(100dvh-3.5rem-2.75rem-5rem)] lg:max-h-[calc(100vh-3.5rem-5rem)] border-zinc-200 dark:border-zinc-800 flex-1 flex-col-reverse gap-4 p-3 overflow-y-auto scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch'>
             {combinedMessages && combinedMessages.length > 0 ? (
                 combinedMessages.map((message, i) => {
                     const isNextMessageSamePerson = combinedMessages[i - 1]?.isUserMessage === combinedMessages[i]?.isUserMessage

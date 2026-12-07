@@ -19,6 +19,16 @@ type NameFilter = {
 };
 
 export const appRouter = router({
+  // who is signed in, for showing their picture in the chat
+  getProfile: privateProcedure.query(async ({ ctx }) => {
+    const account = await db.user.findUnique({ where: { id: ctx.userId } })
+
+    return {
+      email: String(ctx.user.email ?? ''),
+      imageUrl: String(account?.imageUrl ?? ctx.user.picture ?? ''),
+    }
+  }),
+
   authCallback: publicProcedure.query(async() => {
     const { getUser } = getKindeServerSession()
 
@@ -199,7 +209,7 @@ export const appRouter = router({
 
       if (!file) return { status: 'PENDING' as const }
 
-      return { status: file.uploadStatus }
+      return { status: file.uploadStatus, stage: file.processingStage }
     }),
   
   getFile: privateProcedure
