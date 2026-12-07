@@ -70,14 +70,19 @@ const onUploadComplete = async ({
 
         // PDFs are limited by page count, other files by amount of text
         const docs = await loadDocuments(blob, file.name)
-        const isExceeded =
-          extension === 'pdf'
-            ? docs.length > plan.pagesPerPdf
-            : docs[0]!.pageContent.length > plan.charsPerFile
+        const length = docs[0]?.pageContent.length ?? 0
+        let problem = ''
+        if (extension === 'pdf' && docs.length > plan.pagesPerPdf) {
+          problem = `It has ${docs.length} pages. Your plan allows ${plan.pagesPerPdf} per PDF.`
+        } else if (extension !== 'pdf' && length > plan.charsPerFile) {
+          problem = `It has ${length.toLocaleString('en-US')} characters. Your plan allows ${plan.charsPerFile.toLocaleString('en-US')}.`
+        } else if (!docs.some((doc) => doc.pageContent.trim())) {
+          problem = 'No text was found. Scanned pages and pictures cannot be read.'
+        }
 
-        if (isExceeded) {
+        if (problem) {
           await db.file.update({
-            data: { uploadStatus: 'FAILED' },
+            data: { uploadStatus: 'FAILED', failureReason: problem },
             where: { id: createdFile.id },
           })
           return
@@ -108,7 +113,10 @@ const onUploadComplete = async ({
       } catch (error) {
         console.log('File processing failed', error)
         await db.file.update({
-          data: { uploadStatus: 'FAILED' },
+          data: {
+            uploadStatus: 'FAILED',
+            failureReason: 'It could not be read. It may be damaged or password-protected.',
+          },
           where: { id: createdFile.id },
         })
       }

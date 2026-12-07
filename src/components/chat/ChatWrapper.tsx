@@ -20,6 +20,7 @@ import { PLANS } from "@/config/stripe";
 type FileStatus = {
     status: "PENDING" | "PROCESSING" | "FAILED" | "SUCCESS";
     stage?: string | null;
+    reason?: string | null;
 };
 
 const PROCESSING_STEPS = ["File uploaded", "Reading the file", "Preparing it for chat", "Ready"];
@@ -71,6 +72,8 @@ const ChatPanel = ({
             </div>
         );
 
+    const plan = PLANS.find((p) => p.name === (isSubscribed ? "Pro" : "Free"))!;
+
     if (data?.status === "FAILED")
         return (
             <div className="relative min-h-full bg-zinc-50 dark:bg-zinc-950 flex flex-col justify-between gap-2">
@@ -79,25 +82,15 @@ const ChatPanel = ({
                         <XCircle className="h-8 w-8 text-red-500" />
                         <h3 className="font-semibold text-xl">Couldn&apos;t process this file</h3>
                         <p className='text-zinc-500 dark:text-zinc-400 text-sm'>
-                            Your{' '}
-                            <span className='font-medium'>
-                                {isSubscribed ? 'Pro' : 'Free'}
-                            </span>{' '}
-                            plan supports up to{' '}
-                            {isSubscribed ? "16" : "4"} MB and {' '}
-                            {isSubscribed
-                                ? PLANS.find((p) => p.name === 'Pro')
-                                    ?.pagesPerPdf
-                                : PLANS.find((p) => p.name === 'Free')
-                                    ?.pagesPerPdf}{' '}
-                            pages per PDF, or{' '}
-                            {PLANS.find((p) => p.name === (isSubscribed ? 'Pro' : 'Free'))
-                                ?.charsPerFile.toLocaleString('en-US')}{' '}
-                            characters of text for other files.
+                            {data.reason ?? 'It may be too large for your plan, or damaged.'}
                         </p>
                         <p className='text-zinc-500 dark:text-zinc-400 text-sm'>
-                            If yours is within these limits, the file may be damaged
-                            or processing failed. Please try again.
+                            Your{' '}
+                            <span className='font-medium'>{plan.name}</span>{' '}
+                            plan supports up to {isSubscribed ? '16' : '4'} MB and{' '}
+                            {plan.pagesPerPdf} pages per PDF, or{' '}
+                            {plan.charsPerFile.toLocaleString('en-US')} characters
+                            of text for other files.
                         </p>
                         <div className="flex flex-wrap justify-center">
                             <Link

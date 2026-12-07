@@ -7,12 +7,13 @@ const EMBEDDING_MODEL = process.env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-
 
 export const EMBEDDING_DIMENSIONS = 768
 
-const BATCH_SIZE = 50
-// Someone is watching a question, so give up quickly. Preparing a large file
-// has to sit out the free tier's per-minute limit.
-type Retry = { times: number; delayMs: number }
-const QUICK: Retry = { times: 1, delayMs: 3_000 }
-const PATIENT: Retry = { times: 4, delayMs: 20_000 }
+// about 12,000 tokens of full chunks, well inside the free 30,000 a minute
+export const EMBEDDING_BATCH = 20
+// Someone is watching a question, so don't keep them long. Preparing a large
+// file has to sit out the free tier's per-minute limit.
+type Retry = { times: number; delayMs: number; maxDelayMs: number }
+const QUICK: Retry = { times: 1, delayMs: 3_000, maxDelayMs: 30_000 }
+const PATIENT: Retry = { times: 4, delayMs: 20_000, maxDelayMs: 60_000 }
 
 export class GeminiError extends Error {
   constructor(public status: number, message: string) {
@@ -34,33 +35,40 @@ const request = async (path: string, body: unknown, retry: Retry) => {
 
     if (response.ok) return response
 
-    // the free tier limits requests per minute, so wait and try again
+    // the free tier limits use per minute, so wait and try again
     const retryable = response.status === 429 || response.status === 503
-    if (!retryable || attempt >= retry.times) {
-      throw new GeminiError(response.status, await response.text())
+    const details = await response.text()
+    // a limit error says how long to wait: "retryDelay": "17s"
+    const asked = Number(details.match(/"retryDelay":\s*"(\d+)/)?.[1] ?? 0) * 1000
+    const delay = Math.max(retry.delayMs, asked && asked + 1_000)
+
+    if (!retryable || attempt >= retry.times || delay > retry.maxDelayMs) {
+      throw new GeminiError(response.status, details)
     }
-    await new Promise((resolve) => setTimeout(resolve, retry.delayMs))
+    await new Promise((resolve) => setTimeout(resolve, delay))
   }
 }
 
 export const embed = async (
   texts: string[],
-  taskType: 'RETRIEVAL_DOCUMENT' | 'RETRIEVAL_QUERY'
+  taskType: 'RETRIEVAL_DOCUMENT' | 'RETRIEVAL_QUERY',
+  // for a document someone is waiting on: fail soon instead of sitting it out
+  isUrgent = false
 ) => {
   const vectors: number[][] = []
 
-  for (let i = 0; i < texts.length; i += BATCH_SIZE) {
+  for (let i = 0; i < texts.length; i += EMBEDDING_BATCH) {
     const response = await request(
       `${EMBEDDING_MODEL}:batchEmbedContents`,
       {
-        requests: texts.slice(i, i + BATCH_SIZE).map((text) => ({
+        requests: texts.slice(i, i + EMBEDDING_BATCH).map((text) => ({
           model: `models/${EMBEDDING_MODEL}`,
           content: { parts: [{ text }] },
           taskType,
           outputDimensionality: EMBEDDING_DIMENSIONS,
         })),
       },
-      taskType === 'RETRIEVAL_QUERY' ? QUICK : PATIENT
+      isUrgent || taskType === 'RETRIEVAL_QUERY' ? QUICK : PATIENT
     )
     const { embeddings } = await response.json()
     vectors.push(...embeddings.map((e: { values: number[] }) => e.values))

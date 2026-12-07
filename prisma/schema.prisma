@@ -40,6 +40,8 @@ model File {
   uploadStatus UploadStatus @default(PENDING)
   // current step while PROCESSING, for the progress list
   processingStage String?
+  // why it FAILED, in words for the user
+  failureReason   String?
 
   url      String
   key      String
@@ -51,6 +53,8 @@ model File {
   updatedAt DateTime @updatedAt
   User      User?    @relation(fields: [userId], references: [id])
   userId    String?
+
+  @@index([userId])
 }
 
 model Message {
@@ -58,6 +62,8 @@ model Message {
   text String @db.Text()
 
   isUserMessage Boolean
+  // how an answer was produced: "full", or "rag:8" for 8 searched passages
+  retrieval     String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -68,6 +74,10 @@ model Message {
   fileId    String?
   Chat      Chat?    @relation(fields: [chatId], references: [id], onDelete: Cascade)
   chatId    String?
+
+  // a conversation is always read newest first
+  @@index([fileId, createdAt])
+  @@index([chatId, createdAt])
 }
 
 // a conversation about several files
@@ -78,4 +88,6 @@ model Chat {
   userId    String
   files     File[]
   messages  Message[]
+
+  @@index([userId])
 }
