@@ -11,7 +11,6 @@ import UserAvatar from './UserAvatar'
 import ChangePhotoItem from './ChangePhotoItem'
 import Link from 'next/link'
 import { Gem } from 'lucide-react'
-import { LogoutLink } from '@kinde-oss/kinde-auth-nextjs/server'
 
 interface UserAccountNavProps {
     email: string | undefined
@@ -76,8 +75,9 @@ const UserAccountNav = async ({
 
                 <DropdownMenuSeparator />
 
-                <DropdownMenuItem className='cursor-pointer'>
-                    <LogoutLink>Log out</LogoutLink>
+                {/* a plain link, so the whole row is clickable (next/link would prefetch and log out) */}
+                <DropdownMenuItem asChild className='cursor-pointer'>
+                    <a href='/api/auth/logout'>Log out</a>
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
