@@ -3,7 +3,7 @@ import { useToast } from "../ui/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { trpc } from "@/app/_trpc/client";
 import { INFINITE_QUERY_LIMIT } from "@/config/infinite-query";
-import type { ChatEvent, ChatStep } from "@/types/chat";
+import type { ChatEvent, ChatStep, ChatTarget } from "@/types/chat";
 
 type StreamResponse = {
     addMessage: () => void,
@@ -13,6 +13,7 @@ type StreamResponse = {
     isQueued: boolean,
     /** what the server has started doing for the current question */
     steps: ChatStep[],
+    isMultiFile: boolean,
 }
 
 export const ChatContext = createContext<StreamResponse>({
@@ -22,17 +23,18 @@ export const ChatContext = createContext<StreamResponse>({
     isLoading: false,
     isQueued: false,
     steps: [],
+    isMultiFile: false,
 })
 
 
 interface Props {
-    fileId: string
+    target: ChatTarget
     /** false while the file is still being processed */
     isReady: boolean
     children: ReactNode
 }
 
-export const ChatContextProvider = ({ fileId, isReady, children }: Props) => {
+export const ChatContextProvider = ({ target, isReady, children }: Props) => {
     const [message, setMessage] = useState<string>('')
     const [isLoading, setIsLoading] = useState<boolean>(false)
     const [isQueued, setIsQueued] = useState<boolean>(false)
@@ -52,7 +54,7 @@ export const ChatContextProvider = ({ fileId, isReady, children }: Props) => {
             const response = await fetch('/api/message', {
                 method: 'POST',
                 body: JSON.stringify({
-                    fileId,
+                    ...target,
                     message,
                 }),
             })
@@ -91,7 +93,7 @@ export const ChatContextProvider = ({ fileId, isReady, children }: Props) => {
 
                     // append chunk to the actual message
                     utils.getFileMessages.setInfiniteData(
-                        { fileId, limit: INFINITE_QUERY_LIMIT },
+                        { ...target, limit: INFINITE_QUERY_LIMIT },
                         (old) => {
                             if (!old) return { pages: [], pageParams: [] }
 
@@ -158,7 +160,7 @@ export const ChatContextProvider = ({ fileId, isReady, children }: Props) => {
 
             // step 3
             utils.getFileMessages.setInfiniteData(
-                { fileId, limit: INFINITE_QUERY_LIMIT },
+                { ...target, limit: INFINITE_QUERY_LIMIT },
                 (old) => {
                     const question = {
                         createdAt: new Date().toISOString(),
@@ -204,14 +206,14 @@ export const ChatContextProvider = ({ fileId, isReady, children }: Props) => {
             })
             setMessage(backupMessage.current)
             utils.getFileMessages.setData(
-                { fileId },
+                target,
                 { messages: context?.previousMessages ?? [] }
             )
         },
         onSettled: async () => {
             setIsLoading(false)
 
-            await utils.getFileMessages.invalidate({ fileId })
+            await utils.getFileMessages.invalidate(target)
         },
     })
 
@@ -245,6 +247,7 @@ export const ChatContextProvider = ({ fileId, isReady, children }: Props) => {
                 isLoading,
                 isQueued,
                 steps,
+                isMultiFile: 'chatId' in target,
             }}>
             {children}
         </ChatContext.Provider>

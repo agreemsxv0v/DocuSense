@@ -3,6 +3,11 @@
 import { trpc } from "@/app/_trpc/client"
 import UploadButton from "./UploadButton"
 import DeleteFileButton from "./DeleteFileButton"
+import FileIcon from "./FileIcon"
+import SavedChats from "./SavedChats"
+import SelectionBar from "./SelectionBar"
+import { MAX_CHAT_FILES } from "@/config/chat"
+import { useState } from "react"
 import {
     Ghost,
     MessageSquare,
@@ -26,6 +31,16 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
 
     const { data: files, isLoading } = trpc.getUserFiles.useQuery({ query })
 
+    // files ticked for a chat about several of them
+    const [selected, setSelected] = useState<{ id: string; name: string }[]>([])
+    const isSelected = (id: string) => selected.some((file) => file.id === id)
+    const toggle = (file: { id: string; name: string }) =>
+        setSelected((current) =>
+            current.some((f) => f.id === file.id)
+                ? current.filter((f) => f.id !== file.id)
+                : [...current, { id: file.id, name: file.name }]
+        )
+
     return (
         <main className='mx-auto max-w-7xl px-4 pb-8 md:p-10'>
             <div className='mt-8 flex flex-col items-start justify-between gap-4 border-b border-gray-200 dark:border-zinc-800 pb-5 sm:flex-row sm:items-center'>
@@ -35,6 +50,9 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
                 <Search search={query} />
                 <UploadButton isSubscribed={subscriptionPlan.isSubscribed} />
             </div>
+
+            <SelectionBar selected={selected} onClear={() => setSelected([])} />
+            <SavedChats />
 
             {/* display all user files */}
             {files && files?.length !== 0 ? (
@@ -49,11 +67,12 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
                             <li
                                 key={file.id}
                                 className='col-span-1 divide-y divide-gray-200 dark:divide-zinc-800 rounded-lg bg-white dark:bg-zinc-900 shadow transition hover:shadow-lg'>
+                                <div className='flex items-start'>
                                 <Link
                                     href={`/dashboard/${file.id}`}
-                                    className='flex flex-col gap-2'>
+                                    className='flex min-w-0 flex-1 flex-col gap-2'>
                                     <div className='pt-6 px-6 flex w-full items-center justify-between space-x-6'>
-                                        <div className='h-10 w-10 flex-shrink-0 rounded-full bg-gradient-to-r from-cyan-500 to-blue-500' />
+                                        <FileIcon name={file.name} />
                                         <div className='flex-1 truncate'>
                                             <div className='flex items-center space-x-3'>
                                                 <h3 className='truncate text-lg font-medium text-zinc-900 dark:text-zinc-100'>
@@ -63,6 +82,21 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
                                         </div>
                                     </div>
                                 </Link>
+                                {file.uploadStatus === 'SUCCESS' ? (
+                                    <label
+                                        title='Select to chat with several files'
+                                        className='cursor-pointer p-3'>
+                                        <input
+                                            type='checkbox'
+                                            aria-label={`select ${file.name}`}
+                                            className='h-4 w-4 cursor-pointer accent-blue-600'
+                                            checked={isSelected(file.id)}
+                                            disabled={!isSelected(file.id) && selected.length >= MAX_CHAT_FILES}
+                                            onChange={() => toggle(file)}
+                                        />
+                                    </label>
+                                ) : null}
+                                </div>
 
                                 <div className='px-6 mt-4 grid grid-cols-3 place-items-center py-2 gap-6 text-xs text-zinc-500 dark:text-zinc-400'>
                                     <div className='flex items-center gap-2'>
@@ -78,7 +112,12 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
                                         {file._count.messages}
                                     </div>
 
-                                    <DeleteFileButton id={file.id} name={file.name} />
+                                    <DeleteFileButton
+                                        id={file.id}
+                                        name={file.name}
+                                        chats={file._count.chats}
+                                        onDeleted={() => setSelected((current) => current.filter((f) => f.id !== file.id))}
+                                    />
                                 </div>
                             </li>
                         ))}

@@ -18,6 +18,7 @@ model User {
 
   File    File[]
   Message Message[]
+  Chat    Chat[]
 
   stripeCustomerId       String?   @unique @map(name: "stripe_customer_id")
   stripeSubscriptionId   String?   @unique @map(name: "stripe_subscription_id")
@@ -43,6 +44,8 @@ model File {
   url      String
   key      String
   messages Message[]
+  // chats that cover this file together with others
+  chats    Chat[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -60,6 +63,19 @@ model Message {
   updatedAt DateTime @updatedAt
   User      User?    @relation(fields: [userId], references: [id])
   userId    String?
+  // a message belongs to one file's chat, or to a chat about several files
   File      File?    @relation(fields: [fileId], references: [id])
   fileId    String?
+  Chat      Chat?    @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  chatId    String?
+}
+
+// a conversation about several files
+model Chat {
+  id        String    @id @default(cuid())
+  createdAt DateTime  @default(now())
+  User      User      @relation(fields: [userId], references: [id])
+  userId    String
+  files     File[]
+  messages  Message[]
 }

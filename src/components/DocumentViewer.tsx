@@ -133,7 +133,7 @@ const DocumentViewer = ({
   }, [url, extension])
 
   return (
-    <div className='w-full min-w-0 bg-white dark:bg-zinc-900 rounded-md shadow h-[calc(100dvh-7.75rem)] lg:h-[calc(100vh-7rem)] overflow-auto p-4'>
+    <div className='w-full min-w-0 bg-white dark:bg-zinc-900 rounded-md shadow h-[calc(100dvh-7.75rem-var(--tabs,0px))] lg:h-[calc(100vh-7rem-var(--tabs,0px))] overflow-auto p-4'>
       {error ? (
         <p className='text-sm text-red-600'>Couldn&apos;t open this file: {error}</p>
       ) : !content ? (

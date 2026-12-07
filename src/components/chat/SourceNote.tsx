@@ -16,7 +16,8 @@ export const splitSource = (answer: string): { text: string; source?: Source } =
     if (!match) {
         // hide a source line that is still arriving
         const isPartial = /^\s*\[(\[[^\]\n]*\]?)?$/.test(answer)
-        return { text: isPartial ? '' : answer }
+        // or one the model wrote in some other form
+        return { text: isPartial ? '' : answer.replace(/^\s*\[\[SOURCE:[^\]\n]*\]\]\s*/i, '') }
     }
 
     return {
@@ -34,7 +35,7 @@ const LABELS: Record<Source['from'], string> = {
     general: 'Not from your document (AI general knowledge)',
 }
 
-const SourceNote = ({ from, search }: Source) => {
+const SourceNote = ({ from, search, isMultiFile }: Source & { isMultiFile?: boolean }) => {
     const isOutside = from !== 'document'
     const Icon = isOutside ? Globe : FileText
 
@@ -43,7 +44,7 @@ const SourceNote = ({ from, search }: Source) => {
             className={`mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-zinc-300 pt-1.5 text-xs dark:border-zinc-700 ${isOutside ? 'text-amber-700 dark:text-amber-400' : 'text-zinc-500 dark:text-zinc-400'}`}>
             <span className='flex items-center gap-1.5'>
                 <Icon className='h-3.5 w-3.5 shrink-0' />
-                {LABELS[from]}
+                {isMultiFile ? LABELS[from].replace('your document', 'your files') : LABELS[from]}
             </span>
             {isOutside && search ? (
                 <a

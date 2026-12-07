@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils"
 import { ExtendedMessage } from "@/types/message"
-import { forwardRef } from "react"
+import { forwardRef, useContext } from "react"
+import { ChatContext } from "./ChatContext"
 import UserAvatar from "../UserAvatar"
 import { trpc } from "@/app/_trpc/client"
 import LogoMark from "../LogoMark"
@@ -18,6 +19,8 @@ interface MessageProps {
 const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessageSamePerson }, ref) => {
     // asked once and shared by all the messages
     const { data: profile } = trpc.getProfile.useQuery(undefined, { staleTime: Infinity })
+
+    const { isMultiFile } = useContext(ChatContext)
 
     // waiting for the answer, or the answer is still arriving
     const isAnswering = message.id === 'loading-message' || message.id === 'ai-response'
@@ -90,7 +93,7 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                     ) : (
                         message.text
                     )}
-                    {answer?.source ? <SourceNote {...answer.source} /> : null}
+                    {answer?.source ? <SourceNote {...answer.source} isMultiFile={isMultiFile} /> : null}
                     {message.id !== 'loading-message' ? (
                         <div
                             className={cn(

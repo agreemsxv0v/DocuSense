@@ -177,7 +177,7 @@ const PdfRenderer = ({ url }: PdfRendererProps) => {
             </div>
 
             <div className='flex-1 w-full min-w-0 max-h-screen'>
-                <SimpleBar autoHide={false} className="max-h-[calc(100dvh-10.25rem)] lg:max-h-[calc(100vh-9rem)]">
+                <SimpleBar autoHide={false} className="max-h-[calc(100dvh-10.25rem-var(--tabs,0px))] lg:max-h-[calc(100vh-9rem-var(--tabs,0px))]">
                     <div ref={ref} className={cn(!originalColours && 'pdf-dark')}>
                         <Document
                             externalLinkTarget='_blank'
