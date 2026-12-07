@@ -10,7 +10,7 @@ interface ChatInputProps {
 
 const ChatInput = ({ isDisabled }: ChatInputProps) => {
 
-    const { addMessage, handleInputChange, isLoading, message } = useContext(ChatContext);
+    const { addMessage, handleInputChange, isLoading, isQueued, message } = useContext(ChatContext);
 
     const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -19,8 +19,14 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
             <div className='mx-2 flex flex-row gap-3 md:mx-4 md:last:mb-3'>
                 <div className='relative flex h-full min-w-0 flex-1 items-stretch md:flex-col'>
                     <div className='relative flex flex-col w-full flex-grow py-3'>
+                        {isQueued ? (
+                            <p role='status' className='mb-1 text-xs text-blue-600 dark:text-blue-400'>
+                                Your question will be sent as soon as the file is ready.
+                            </p>
+                        ) : null}
                         <div className='relative'>
                             <Textarea
+                                disabled={isDisabled}
                                 rows={1}
                                 ref={textareaRef}
                                 maxRows={4}
@@ -30,6 +36,7 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                 onKeyDown={(e) => {
                                     if (e.key === 'Enter' && !e.shiftKey) {
                                         e.preventDefault()
+                                        if (isDisabled) return
 
                                         addMessage()
 

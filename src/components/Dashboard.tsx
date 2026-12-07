@@ -47,9 +47,9 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
         })
 
     return (
-        <main className='mx-auto max-w-7xl md:p-10'>
-            <div className='mt-8 flex flex-col items-start justify-between gap-4 border-b border-gray-200 dark:border-zinc-800 pb-5 sm:flex-row sm:items-center sm:gap-0'>
-                <h1 className='mb-3 font-bold text-5xl text-gray-900 dark:text-zinc-100'>
+        <main className='mx-auto max-w-7xl px-4 pb-8 md:p-10'>
+            <div className='mt-8 flex flex-col items-start justify-between gap-4 border-b border-gray-200 dark:border-zinc-800 pb-5 sm:flex-row sm:items-center'>
+                <h1 className='font-bold text-3xl sm:text-4xl lg:text-5xl text-gray-900 dark:text-zinc-100'>
                     My Files
                 </h1>
                 <Search search={query} />
@@ -123,7 +123,7 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
                     <h3 className='font-semibold text-xl'>
                         Pretty empty around here
                     </h3>
-                    <p>Let&apos;s upload your first PDF.</p>
+                    <p>Let&apos;s upload your first file.</p>
                 </div>
             )}
         </main>

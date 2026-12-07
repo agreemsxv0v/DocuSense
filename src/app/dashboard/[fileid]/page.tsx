@@ -42,10 +42,10 @@ const Page = async ({ params }: PageProps) => {
     const extension = getExtension(file.name) ?? "pdf"
 
     return (
-        <div className='flex-1 justify-between flex flex-col h-[calc(100vh-3.5rem)]'>
+        <div className='flex-1 justify-between flex flex-col h-[calc(100dvh-3.5rem)]'>
             <SplitPane
                 left={
-                    <div className='px-4 py-6 sm:px-6 lg:pl-8 xl:pl-6'>
+                    <div className='px-2 py-3 sm:px-6 lg:py-6 lg:pl-8 xl:pl-6'>
                         {extension === "pdf" ? (
                             <PdfRenderer url={file.url} />
                         ) : (

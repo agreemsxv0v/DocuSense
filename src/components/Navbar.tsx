@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { db } from '@/db'
 import MaxWidthWrapper from './MaxWidthWrapper'
 import { buttonVariants } from './ui/button'
 import {
@@ -15,6 +16,10 @@ import ThemeToggle from './ThemeToggle'
 const Navbar = async () => {
     const { getUser } = getKindeServerSession()
     const user = await getUser()
+    // a picture the user chose wins over the one from their sign-in account
+    const account = user?.id
+        ? await db.user.findUnique({ where: { id: user.id } })
+        : null
 
     return (
         <nav className='sticky h-14 inset-x-0 top-0 z-30 w-full border-b border-gray-200 dark:border-zinc-800 bg-white/75 dark:bg-black/75 backdrop-blur-lg transition-all'>
@@ -29,9 +34,9 @@ const Navbar = async () => {
                     <div className='flex items-center gap-2 sm:gap-4'>
                         <ThemeToggle />
 
-                        <MobileNav isAuth={!!user} />
+                        {user ? null : <MobileNav />}
 
-                        <div className='hidden items-center space-x-4 sm:flex'>
+                        <div className={`items-center space-x-4 sm:flex ${user ? 'flex' : 'hidden'}`}>
                             {!user ? (
                                 <>
                                     <Link
@@ -64,6 +69,7 @@ const Navbar = async () => {
                                         className={buttonVariants({
                                             variant: 'ghost',
                                             size: 'sm',
+                                            className: 'hidden sm:inline-flex',
                                         })}>
                                         Dashboard
                                     </Link>
@@ -75,7 +81,7 @@ const Navbar = async () => {
                                                 : `${user.given_name} ${user.family_name}`
                                         }
                                         email={user.email ?? ''}
-                                        imageUrl={user.picture ?? ''}
+                                        imageUrl={account?.imageUrl ?? user.picture ?? ''}
                                     />
                                 </>
                             )}

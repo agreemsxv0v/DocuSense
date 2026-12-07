@@ -5,8 +5,9 @@ import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
 import { Button } from "./ui/button";
 
 import Dropzone from 'react-dropzone'
-import { Cloud, File, Loader2 } from "lucide-react";
+import { Cloud, File } from "lucide-react";
 import { Progress } from "./ui/progress";
+import StepList from "./StepList";
 import { useUploadThing } from "@/lib/uploadthing";
 import { FILE_ACCEPT, getExtension } from "@/lib/documents";
 import { useToast } from "./ui/use-toast";
@@ -19,6 +20,7 @@ const UploadDropzone = ({ isSubscribed }: { isSubscribed: boolean }) => {
 
     const [isUploading, setIsUploading] = useState<boolean>(false)
     const [uploadProgress, setUploadProgress] = useState<number>(0)
+    const [isSaved, setIsSaved] = useState<boolean>(false)
 
     const { toast } = useToast()
 
@@ -39,6 +41,7 @@ const UploadDropzone = ({ isSubscribed }: { isSubscribed: boolean }) => {
 
     const { mutate: startPolling } = trpc.getFile.useMutation({
         onSuccess: (file) => {
+            setIsSaved(true)
             router.push(`/dashboard/${file.id}`)
         },
         onError: () => {
@@ -48,7 +51,8 @@ const UploadDropzone = ({ isSubscribed }: { isSubscribed: boolean }) => {
                 'Refresh the dashboard to check whether it was saved.'
             )
         },
-        retry: 20,
+        // the file record appears shortly after the upload finishes
+        retry: 60,
         retryDelay: 500
     })
 
@@ -109,6 +113,7 @@ const UploadDropzone = ({ isSubscribed }: { isSubscribed: boolean }) => {
                 if (!acceptedFiles.length) return
 
                 setIsUploading(true)
+                setIsSaved(false)
                 const progressInterval = startSimulatedProgress()
 
                 // handle file uploading; failures are reported by onUploadError
@@ -159,17 +164,15 @@ const UploadDropzone = ({ isSubscribed }: { isSubscribed: boolean }) => {
                             ) : null}
 
                             {isUploading ? (
-                                <div className='w-full mt-4 max-w-xs mx-auto'>
+                                <div className='w-full mt-4 max-w-xs mx-auto flex flex-col items-center gap-2'>
                                     <Progress indicatorColor={uploadProgress === 100 ? 'bg-green-500' : ''}
                                         value={uploadProgress}
                                         className='h-1 w-full bg-zinc-200 dark:bg-zinc-800'
                                     />
-                                    {uploadProgress === 100 ? (
-                                        <div className="flex gap-1 items-center justify-center text-sm text-zinc-700 dark:text-zinc-300 text-center pt-2">
-                                            <Loader2 className="w-3 h-3 animate-spin" />
-                                            Redirecting....
-                                        </div>
-                                    ) : null}
+                                    <StepList
+                                        steps={['Uploading file', 'Saving it', 'Opening it']}
+                                        current={isSaved ? 2 : uploadProgress === 100 ? 1 : 0}
+                                    />
                                 </div>
                             ) : null}
                             <input {...getInputProps()} type="file" id="dropzone-file" className="hidden" />

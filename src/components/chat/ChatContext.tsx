@@ -1,14 +1,18 @@
-import { ReactNode, createContext, useRef, useState } from "react";
+import { ReactNode, createContext, useEffect, useRef, useState } from "react";
 import { useToast } from "../ui/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { trpc } from "@/app/_trpc/client";
 import { INFINITE_QUERY_LIMIT } from "@/config/infinite-query";
+import type { ChatEvent, ChatStep } from "@/types/chat";
 
 type StreamResponse = {
     addMessage: () => void,
     message: string,
     handleInputChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => void,
     isLoading: boolean,
+    isQueued: boolean,
+    /** what the server has started doing for the current question */
+    steps: ChatStep[],
 }
 
 export const ChatContext = createContext<StreamResponse>({
@@ -16,17 +20,23 @@ export const ChatContext = createContext<StreamResponse>({
     message: '',
     handleInputChange: () => { },
     isLoading: false,
+    isQueued: false,
+    steps: [],
 })
 
 
 interface Props {
     fileId: string
+    /** false while the file is still being processed */
+    isReady: boolean
     children: ReactNode
 }
 
-export const ChatContextProvider = ({ fileId, children, }: Props) => {
+export const ChatContextProvider = ({ fileId, isReady, children }: Props) => {
     const [message, setMessage] = useState<string>('')
     const [isLoading, setIsLoading] = useState<boolean>(false)
+    const [isQueued, setIsQueued] = useState<boolean>(false)
+    const [steps, setSteps] = useState<ChatStep[]>([])
 
     const utils = trpc.useUtils()
 
@@ -48,10 +58,92 @@ export const ChatContextProvider = ({ fileId, children, }: Props) => {
             })
 
             if (!response.ok) {
-                throw new Error('Failed to send message')
+                throw new Error((await response.text()) || 'Failed to send message')
             }
 
-            return response.body
+            const reader = response.body!.getReader()
+            const decoder = new TextDecoder()
+            let buffer = ''
+            let done = false
+
+            // accumulated response
+            let accResponse = ''
+
+            while (!done) {
+                const { value, done: doneReading } = await reader.read()
+                done = doneReading
+                buffer += decoder.decode(value, { stream: !done })
+
+                const lines = buffer.split('\n')
+                buffer = lines.pop()!
+
+                for (const line of lines.filter(Boolean)) {
+                    const event: ChatEvent = JSON.parse(line)
+
+                    if ('error' in event) throw new Error(event.error)
+                    if ('step' in event) {
+                        setSteps((previous) => [...previous, event.step])
+                        continue
+                    }
+
+                    accResponse += event.text
+                    setIsLoading(false)
+
+                    // append chunk to the actual message
+                    utils.getFileMessages.setInfiniteData(
+                        { fileId, limit: INFINITE_QUERY_LIMIT },
+                        (old) => {
+                            if (!old) return { pages: [], pageParams: [] }
+
+                            let isAiResponseCreated = old.pages.some(
+                                (page) =>
+                                    page.messages.some(
+                                        (message) => message.id === 'ai-response'
+                                    )
+                            )
+
+                            let updatedPages = old.pages.map((page) => {
+                                if (page === old.pages[0]) {
+                                    let updatedMessages
+
+                                    if (!isAiResponseCreated) {
+                                        updatedMessages = [
+                                            {
+                                                createdAt: new Date().toISOString(),
+                                                id: 'ai-response',
+                                                text: accResponse,
+                                                isUserMessage: false,
+                                            },
+                                            ...page.messages,
+                                        ]
+                                    } else {
+                                        updatedMessages = page.messages.map(
+                                            (message) => {
+                                                if (message.id === 'ai-response') {
+                                                    return {
+                                                        ...message,
+                                                        text: accResponse,
+                                                    }
+                                                }
+                                                return message
+                                            }
+                                        )
+                                    }
+
+                                    return {
+                                        ...page,
+                                        messages: updatedMessages,
+                                    }
+                                }
+
+                                return page
+                            })
+
+                            return { ...old, pages: updatedPages }
+                        }
+                    )
+                }
+            }
         },
 
         onMutate: async ({ message }) => {
@@ -68,25 +160,24 @@ export const ChatContextProvider = ({ fileId, children, }: Props) => {
             utils.getFileMessages.setInfiniteData(
                 { fileId, limit: INFINITE_QUERY_LIMIT },
                 (old) => {
-                    if (!old) {
+                    const question = {
+                        createdAt: new Date().toISOString(),
+                        id: crypto.randomUUID(),
+                        text: message,
+                        isUserMessage: true,
+                    }
+
+                    if (!old?.pages.length) {
                         return {
-                            pages: [],
-                            pageParams: [],
+                            pages: [{ messages: [question], nextCursor: undefined }],
+                            pageParams: [undefined],
                         }
                     }
 
                     let newPages = [...old.pages]
                     let latestPage = newPages[0]!
 
-                    latestPage.messages = [
-                        {
-                            createdAt: new Date().toISOString(),
-                            id: crypto.randomUUID(),
-                            text: message,
-                            isUserMessage: true,
-                        },
-                        ...latestPage.messages,
-                    ]
+                    latestPage.messages = [question, ...latestPage.messages]
 
                     newPages[0] = latestPage
                     return {
@@ -96,6 +187,7 @@ export const ChatContextProvider = ({ fileId, children, }: Props) => {
                 },
             )
 
+            setSteps([])
             setIsLoading(true)
             return {
                 previousMessages:
@@ -104,89 +196,12 @@ export const ChatContextProvider = ({ fileId, children, }: Props) => {
                     ) ?? [],
             }
         },
-        onSuccess: async (stream) => {
-            setIsLoading(false)
-
-            if (!stream) {
-                return toast({
-                    title: 'There was a problem sending this message',
-                    description:
-                        'Please refresh this page and try again',
-                    variant: 'destructive',
-                })
-            }
-
-            const reader = stream.getReader()
-            const decoder = new TextDecoder()
-            let done = false
-
-            // accumulated response
-            let accResponse = ''
-
-            while (!done) {
-                const { value, done: doneReading } =
-                    await reader.read()
-                done = doneReading
-                const chunkValue = decoder.decode(value)
-
-                accResponse += chunkValue
-
-                // append chunk to the actual message
-                utils.getFileMessages.setInfiniteData(
-                    { fileId, limit: INFINITE_QUERY_LIMIT },
-                    (old) => {
-                        if (!old) return { pages: [], pageParams: [] }
-
-                        let isAiResponseCreated = old.pages.some(
-                            (page) =>
-                                page.messages.some(
-                                    (message) => message.id === 'ai-response'
-                                )
-                        )
-
-                        let updatedPages = old.pages.map((page) => {
-                            if (page === old.pages[0]) {
-                                let updatedMessages
-
-                                if (!isAiResponseCreated) {
-                                    updatedMessages = [
-                                        {
-                                            createdAt: new Date().toISOString(),
-                                            id: 'ai-response',
-                                            text: accResponse,
-                                            isUserMessage: false,
-                                        },
-                                        ...page.messages,
-                                    ]
-                                } else {
-                                    updatedMessages = page.messages.map(
-                                        (message) => {
-                                            if (message.id === 'ai-response') {
-                                                return {
-                                                    ...message,
-                                                    text: accResponse,
-                                                }
-                                            }
-                                            return message
-                                        }
-                                    )
-                                }
-
-                                return {
-                                    ...page,
-                                    messages: updatedMessages,
-                                }
-                            }
-
-                            return page
-                        })
-
-                        return { ...old, pages: updatedPages }
-                    }
-                )
-            }
-        },
-        onError: (_, __, context) => {
+        onError: (error, __, context) => {
+            toast({
+                title: 'No answer this time',
+                description: (error as Error).message.slice(0, 200),
+                variant: 'destructive',
+            })
             setMessage(backupMessage.current)
             utils.getFileMessages.setData(
                 { fileId },
@@ -204,9 +219,22 @@ export const ChatContextProvider = ({ fileId, children, }: Props) => {
         e: React.ChangeEvent<HTMLTextAreaElement>
     ) => {
         setMessage(e.target.value)
+        // editing a waiting question takes it out of the queue
+        setIsQueued(false)
     }
 
-    const addMessage = () => sendMessage({ message })
+    const addMessage = () => {
+        if (!message.trim()) return
+        if (!isReady) return setIsQueued(true)
+        sendMessage({ message })
+    }
+
+    // send the waiting question once the file is ready
+    useEffect(() => {
+        if (!isReady || !isQueued) return
+        setIsQueued(false)
+        sendMessage({ message })
+    }, [isReady, isQueued, message, sendMessage])
 
     return (
         <ChatContext.Provider
@@ -215,6 +243,8 @@ export const ChatContextProvider = ({ fileId, children, }: Props) => {
                 message,
                 handleInputChange,
                 isLoading,
+                isQueued,
+                steps,
             }}>
             {children}
         </ChatContext.Provider>

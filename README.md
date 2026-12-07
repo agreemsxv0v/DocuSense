@@ -10,7 +10,7 @@ Upload a document and have a conversation with it.
 | Dashboard | Working |
 | PDF upload and viewer | Working |
 | Word (.docx), .txt, .csv and Excel (.xlsx) | New: upload and viewer |
-| Chat with a file | Not working yet (see [Enabling chat](#enabling-chat)) |
+| Chat with a file | Needs Gemini and Pinecone keys (see [Enabling chat](#enabling-chat)) |
 | Paid plan (Stripe) | Not set up or tested |
 
 ## Tech stack
@@ -20,12 +20,12 @@ Upload a document and have a conversation with it.
 - [Prisma](https://www.prisma.io/) with PostgreSQL ([Neon](https://neon.tech))
 - [Kinde](https://kinde.com) for authentication
 - [UploadThing v7](https://uploadthing.com) for file storage
-- [OpenAI](https://platform.openai.com), [LangChain](https://js.langchain.com) and [Pinecone](https://pinecone.io) for chat
+- [Google Gemini](https://aistudio.google.com), [Pinecone](https://pinecone.io) and [LangChain](https://js.langchain.com) loaders for chat
 - [Stripe](https://stripe.com) for payments
 
 ## Getting started
 
-You need [Node.js](https://nodejs.org) (tested with v22) and Git.
+You need [Node.js](https://nodejs.org) 22 or newer and Git.
 
 ### 1. Clone and install
 
@@ -92,14 +92,13 @@ File reading is in `src/lib/documents.ts`.
 
 ## Enabling chat
 
-While `OPENAI_API_KEY` or `PINECONE_API_KEY` is empty, uploads skip indexing: the PDF can be viewed, but sending a chat message fails.
+1. Create a free API key at [Google AI Studio](https://aistudio.google.com) and set `GEMINI_API_KEY`.
+2. Create a free account at [Pinecone](https://pinecone.io), copy an API key and set `PINECONE_API_KEY`.
+3. Restart the server.
 
-To finish this:
+The Pinecone index (`docusense`, 768 dimensions, cosine) is created automatically. Documents up to 250,000 characters are sent to Gemini whole. Larger ones are searched with Pinecone, and are indexed on upload or on their first question.
 
-1. **Upgrade the Pinecone client.** The project uses `@pinecone-database/pinecone` 1.x with the old `gcp-starter` environment (`src/lib/pinecone.ts`). It needs a newer version to work with serverless indexes.
-2. **Create a Pinecone index** named `docusense`. For the current OpenAI embeddings use 1536 dimensions and the cosine metric. A different AI provider may need a different dimension.
-3. **Add the keys** `OPENAI_API_KEY` (needs API billing credit) and `PINECONE_API_KEY`.
-4. **Upload your PDFs again.** Files uploaded earlier were never indexed.
+The models can be changed with `GEMINI_CHAT_MODEL` and `GEMINI_EMBEDDING_MODEL`. The free tier has rate limits, and Google may use free-tier data to improve its products, so do not upload private documents.
 
 ## Project structure
 

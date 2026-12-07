@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import DOMPurify from 'dompurify'
 import { Loader2, Table2 } from 'lucide-react'
 
+import Linkify from './Linkify'
 import {
   FileExtension,
   Sheet,
@@ -18,6 +19,18 @@ type Content =
   | { type: 'html'; html: string }
   | { type: 'sheets'; sheets: Sheet[] }
 
+/** Cleans Word HTML and makes its web links open in a new tab. */
+const prepareHtml = (html: string) => {
+  const body = DOMPurify.sanitize(html, { RETURN_DOM: true }) as HTMLElement
+  body.querySelectorAll('a[href]').forEach((link) => {
+    // links to a place inside the document stay in this tab
+    if (link.getAttribute('href')!.startsWith('#')) return
+    link.setAttribute('target', '_blank')
+    link.setAttribute('rel', 'noopener noreferrer')
+  })
+  return body.innerHTML
+}
+
 const loadContent = async (
   url: string,
   extension: Exclude<FileExtension, 'pdf'>
@@ -29,7 +42,7 @@ const loadContent = async (
   if (extension === 'txt') return { type: 'text', text: await blob.text() }
 
   if (extension === 'docx') {
-    return { type: 'html', html: DOMPurify.sanitize(await docxToHtml(blob)) }
+    return { type: 'html', html: prepareHtml(await docxToHtml(blob)) }
   }
 
   return { type: 'sheets', sheets: await readSheets(blob, extension) }
@@ -80,7 +93,7 @@ const SheetTable = ({ sheets }: { sheets: Sheet[] }) => {
                   key={j}
                   title={cell}
                   className='max-w-[16rem] truncate border border-zinc-200 dark:border-zinc-800 px-2 py-1'>
-                  {cell}
+                  <Linkify text={cell} />
                 </td>
               ))}
             </tr>
@@ -120,7 +133,7 @@ const DocumentViewer = ({
   }, [url, extension])
 
   return (
-    <div className='w-full min-w-0 bg-white dark:bg-zinc-900 rounded-md shadow h-[60vh] lg:h-[calc(100vh-7rem)] overflow-auto p-4'>
+    <div className='w-full min-w-0 bg-white dark:bg-zinc-900 rounded-md shadow h-[calc(100dvh-7.75rem)] lg:h-[calc(100vh-7rem)] overflow-auto p-4'>
       {error ? (
         <p className='text-sm text-red-600'>Couldn&apos;t open this file: {error}</p>
       ) : !content ? (
@@ -128,7 +141,9 @@ const DocumentViewer = ({
           <Loader2 className='h-6 w-6 animate-spin' />
         </div>
       ) : content.type === 'text' ? (
-        <pre className='whitespace-pre-wrap break-words text-sm'>{content.text}</pre>
+        <pre className='whitespace-pre-wrap break-words text-sm'>
+          <Linkify text={content.text} />
+        </pre>
       ) : content.type === 'html' ? (
         <div
           className='prose dark:prose-invert max-w-none'
