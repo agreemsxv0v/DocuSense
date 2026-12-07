@@ -1,6 +1,6 @@
-# BookBanter
+# DocuSense
 
-Upload a PDF and have a conversation with it.
+Upload a document and have a conversation with it.
 
 ## Current status
 
@@ -9,7 +9,8 @@ Upload a PDF and have a conversation with it.
 | Sign up and sign in | Working |
 | Dashboard | Working |
 | PDF upload and viewer | Working |
-| Chat with a PDF | Not working yet (see [Enabling chat](#enabling-chat)) |
+| Word (.docx), .txt, .csv and Excel (.xlsx) | New: upload and viewer |
+| Chat with a file | Not working yet (see [Enabling chat](#enabling-chat)) |
 | Paid plan (Stripe) | Not set up or tested |
 
 ## Tech stack
@@ -76,14 +77,18 @@ npm run dev
 
 Open http://localhost:3000.
 
-## Upload limits
+## Supported files and limits
 
-| Plan | File size | Pages per PDF |
-|---|---|---|
-| Free | 4 MB | 5 |
-| Pro | 16 MB | 25 |
+PDF, DOCX, TXT, CSV and XLSX. Old `.doc` and `.xls` files are not supported; save them in the newer format first.
 
-A PDF with too many pages is marked as failed.
+| Plan | File size | PDF pages | Text in other files |
+|---|---|---|---|
+| Free | 4 MB | 5 | 500,000 characters |
+| Pro | 16 MB | 25 | 2,000,000 characters |
+
+A file over the page or text limit is marked as failed. Spreadsheet views show the first 500 rows of each sheet.
+
+File reading is in `src/lib/documents.ts`.
 
 ## Enabling chat
 
@@ -92,7 +97,7 @@ While `OPENAI_API_KEY` or `PINECONE_API_KEY` is empty, uploads skip indexing: th
 To finish this:
 
 1. **Upgrade the Pinecone client.** The project uses `@pinecone-database/pinecone` 1.x with the old `gcp-starter` environment (`src/lib/pinecone.ts`). It needs a newer version to work with serverless indexes.
-2. **Create a Pinecone index** named `bookbanter`. For the current OpenAI embeddings use 1536 dimensions and the cosine metric. A different AI provider may need a different dimension.
+2. **Create a Pinecone index** named `docusense`. For the current OpenAI embeddings use 1536 dimensions and the cosine metric. A different AI provider may need a different dimension.
 3. **Add the keys** `OPENAI_API_KEY` (needs API billing credit) and `PINECONE_API_KEY`.
 4. **Upload your PDFs again.** Files uploaded earlier were never indexed.
 

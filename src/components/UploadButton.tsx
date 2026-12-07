@@ -8,6 +8,7 @@ import Dropzone from 'react-dropzone'
 import { Cloud, File, Loader2 } from "lucide-react";
 import { Progress } from "./ui/progress";
 import { useUploadThing } from "@/lib/uploadthing";
+import { FILE_ACCEPT, getExtension } from "@/lib/documents";
 import { useToast } from "./ui/use-toast";
 import { trpc } from "@/app/_trpc/client";
 import { useRouter } from "next/navigation";
@@ -22,15 +23,32 @@ const UploadDropzone = ({ isSubscribed }: { isSubscribed: boolean }) => {
     const { toast } = useToast()
 
 
+    const maxSizeMB = isSubscribed ? 16 : 4
+
+    const showError = (title: string, description: string) =>
+        toast({ title, description, variant: 'destructive' })
+
     const { startUpload } = useUploadThing(
-        isSubscribed ? "proPlanUploader" : "freePlanUploader"
+        isSubscribed ? "proPlanUploader" : "freePlanUploader",
+        {
+            onUploadError: (error) => {
+                showError('Upload failed', error.message)
+            },
+        }
     )
 
     const { mutate: startPolling } = trpc.getFile.useMutation({
         onSuccess: (file) => {
             router.push(`/dashboard/${file.id}`)
         },
-        retry: true,
+        onError: () => {
+            setIsUploading(false)
+            showError(
+                'File not found after upload',
+                'Refresh the dashboard to check whether it was saved.'
+            )
+        },
+        retry: 20,
         retryDelay: 500
     })
 
@@ -51,38 +69,62 @@ const UploadDropzone = ({ isSubscribed }: { isSubscribed: boolean }) => {
     }
 
     return (
-        <Dropzone multiple={false} onDrop={async (acceptedFile) => {
-            setIsUploading(true)
-            const progressInterval = startSimulatedProgress()
-            // handle file uploading
-            const res = await startUpload(acceptedFile)
-
-            if (!res) {
-                return toast({
-                    title: 'Something went wrong',
-                    description: 'Please try again later',
-                    variant: 'destructive',
-                })
+        <Dropzone
+            multiple={false}
+            accept={FILE_ACCEPT}
+            validator={(file) =>
+                // while dragging, the browser does not reveal the name yet
+                file.name && !getExtension(file.name)
+                    ? { code: 'file-invalid-type', message: 'Unsupported file type' }
+                    : null
             }
+            maxSize={maxSizeMB * 1024 * 1024}
+            disabled={isUploading}
+            onDrop={async (acceptedFiles, rejectedFiles) => {
+                const rejected = rejectedFiles[0]
+                if (rejected) {
+                    const code = rejected.errors[0]?.code
+                    if (code === 'too-many-files') {
+                        return showError('Too many files', 'Upload one file at a time.')
+                    }
+                    if (code === 'file-invalid-type') {
+                        return showError(
+                            'Unsupported file type',
+                            `${rejected.file.name} can't be uploaded. Use PDF, DOCX, TXT, CSV or XLSX.`
+                        )
+                    }
+                    if (code === 'file-too-large') {
+                        const sizeMB = (rejected.file.size / (1024 * 1024)).toFixed(1)
+                        return showError(
+                            'File too large',
+                            `This file is ${sizeMB} MB. Your plan allows up to ${maxSizeMB} MB.`
+                        )
+                    }
+                    return showError(
+                        'File not accepted',
+                        rejected.errors[0]?.message ?? 'Please choose another file.'
+                    )
+                }
 
-            const [fileResponse] = res
-            const key = fileResponse?.key
+                if (!acceptedFiles.length) return
 
-            if (!key) {
-                return toast({
-                    title: 'Something went wrong',
-                    description: 'Please try again later',
-                    variant: 'destructive',
-                })
-            }
+                setIsUploading(true)
+                const progressInterval = startSimulatedProgress()
 
+                // handle file uploading; failures are reported by onUploadError
+                const res = await startUpload(acceptedFiles)
+                const key = res?.[0]?.key
 
+                clearInterval(progressInterval)
 
-            clearInterval(progressInterval)
-            setUploadProgress(100)
+                if (!key) {
+                    setIsUploading(false)
+                    return
+                }
 
-            startPolling({ key })
-        }}>
+                setUploadProgress(100)
+                startPolling({ key })
+            }}>
             {({ getRootProps, getInputProps, acceptedFiles }) => (
                 <div
                     {...getRootProps()}
@@ -100,7 +142,7 @@ const UploadDropzone = ({ isSubscribed }: { isSubscribed: boolean }) => {
                                     or drag and drop
                                 </p>
                                 <p className='text-xs text-zinc-500'>
-                                    PDF (up to {isSubscribed ? "16" : "4"} MB)
+                                    PDF, DOCX, TXT, CSV or XLSX (up to {maxSizeMB} MB)
                                 </p>
                             </div>
 
@@ -151,7 +193,7 @@ const UploadButton = ({ isSubscribed }: { isSubscribed: boolean }) => {
             <DialogTrigger
                 onClick={() => setIsOpen(true)}
                 asChild>
-                <Button>Upload PDF</Button>
+                <Button>Upload file</Button>
             </DialogTrigger>
             <DialogContent>
                 <UploadDropzone isSubscribed={isSubscribed} />

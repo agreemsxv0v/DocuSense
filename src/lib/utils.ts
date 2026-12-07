@@ -16,8 +16,8 @@ export function absoluteUrl(path: string) {
 }
 
 export function constructMetadata({
-  title = "Book Banker - the SaaS for students",
-  description = "Book Banker is an open-source software to make chatting to your PDF files easy.",
+  title = "DocuSense - chat with your documents",
+  description = "DocuSense makes it easy to chat with your PDF, Word, Excel, CSV and text files.",
   image = "/thumbnail.png",
   icons = "/favicon.ico",
   noIndex = false,
@@ -45,11 +45,10 @@ export function constructMetadata({
       card: "summary_large_image",
       title,
       description,
-      images: [image],
-      creator: "@amansaurabh"
+      images: [image]
     },
     icons,
-    metadataBase: new URL('https://book-banter.vercel.app'),
+    metadataBase: new URL(absoluteUrl('/')),
     ...(noIndex && {
       robots: {
         index: false,

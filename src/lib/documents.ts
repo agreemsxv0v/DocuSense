@@ -1,0 +1,84 @@
+// File type rules and readers shared by the browser (viewer) and the server (indexing).
+
+export const SUPPORTED_EXTENSIONS = ['pdf', 'docx', 'txt', 'csv', 'xlsx'] as const
+
+export type FileExtension = (typeof SUPPORTED_EXTENSIONS)[number]
+
+export const FILE_ACCEPT = {
+  'application/pdf': ['.pdf'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
+  'text/plain': ['.txt'],
+  'text/csv': ['.csv'],
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
+}
+
+export const getExtension = (fileName: string): FileExtension | null => {
+  const extension = fileName.split('.').pop()?.toLowerCase()
+  return SUPPORTED_EXTENSIONS.find((supported) => supported === extension) ?? null
+}
+
+export type Sheet = { name: string; rows: string[][] }
+
+const cellToString = (cell: unknown) => {
+  if (cell === null || cell === undefined) return ''
+  if (cell instanceof Date) return cell.toISOString().replace('T00:00:00.000Z', '')
+  return String(cell)
+}
+
+export const readSheets = async (
+  blob: Blob,
+  extension: 'csv' | 'xlsx'
+): Promise<Sheet[]> => {
+  if (extension === 'csv') {
+    const Papa = (await import('papaparse')).default
+    const { data } = Papa.parse<string[]>(await blob.text(), {
+      skipEmptyLines: true,
+    })
+    return [{ name: 'CSV', rows: data }]
+  }
+
+  const readXlsxFile = (await import('read-excel-file/universal')).default
+  const sheets = await readXlsxFile(blob)
+  return sheets.map(({ sheet, data }) => ({
+    name: sheet,
+    rows: data.map((row) => row.map(cellToString)),
+  }))
+}
+
+const docxInput = async (blob: Blob) => {
+  const arrayBuffer = await blob.arrayBuffer()
+  // mammoth takes a Buffer in Node and an ArrayBuffer in the browser
+  return typeof window === 'undefined'
+    ? { buffer: Buffer.from(arrayBuffer) }
+    : { arrayBuffer }
+}
+
+/** The result is not sanitised: clean it before putting it in the page. */
+export const docxToHtml = async (blob: Blob) => {
+  const mammoth = (await import('mammoth')).default
+  return (await mammoth.convertToHtml(await docxInput(blob))).value
+}
+
+/** Plain text of a non-PDF file, used for indexing. */
+export const extractText = async (
+  blob: Blob,
+  extension: Exclude<FileExtension, 'pdf'>
+) => {
+  if (extension === 'txt') return blob.text()
+
+  if (extension === 'docx') {
+    const mammoth = (await import('mammoth')).default
+    return (await mammoth.extractRawText(await docxInput(blob))).value
+  }
+
+  // Repeat the column titles on every row so each chunk makes sense on its own
+  const sheets = await readSheets(blob, extension)
+  return sheets
+    .map(({ name, rows: [header = [], ...rows] }) => {
+      const lines = rows.map((row) =>
+        row.map((cell, i) => `${header[i] ?? ''}: ${cell}`).join(', ')
+      )
+      return [`Sheet: ${name}`, `Columns: ${header.join(', ')}`, ...lines].join('\n')
+    })
+    .join('\n\n')
+}
