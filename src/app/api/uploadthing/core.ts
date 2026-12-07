@@ -7,6 +7,7 @@ import { UploadThingError, UTApi } from "uploadthing/server"
 import { getUserSubscriptionPlan } from '@/lib/stripe'
 import { PLANS } from '@/config/stripe'
 import { getExtension } from '@/lib/documents'
+import { deleteChunks } from '@/lib/cleanup'
 import {
   fitsInOneRequest,
   indexDocuments,
@@ -92,6 +93,12 @@ const onUploadComplete = async ({
           await indexDocuments(createdFile.id, docs).catch((error) =>
             console.error('Indexing failed for', createdFile.name, error)
           )
+
+          // deleted while it was being indexed: remove what was just added
+          if (!(await db.file.findUnique({ where: { id: createdFile.id } }))) {
+            await deleteChunks(createdFile.id)
+            return
+          }
         }
 
         await db.file.update({
