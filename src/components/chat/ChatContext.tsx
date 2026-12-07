@@ -70,6 +70,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
 
             // accumulated response
             let accResponse = ''
+            let retrieval: string | null = null
 
             while (!done) {
                 const { value, done: doneReading } = await reader.read()
@@ -85,6 +86,11 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                     if ('error' in event) throw new Error(event.error)
                     if ('step' in event) {
                         setSteps((previous) => [...previous, event.step])
+                        continue
+                    }
+
+                    if ('retrieval' in event) {
+                        retrieval = event.retrieval
                         continue
                     }
 
@@ -115,6 +121,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                                                 id: 'ai-response',
                                                 text: accResponse,
                                                 isUserMessage: false,
+                                                retrieval,
                                             },
                                             ...page.messages,
                                         ]
@@ -167,6 +174,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                         id: crypto.randomUUID(),
                         text: message,
                         isUserMessage: true,
+                        retrieval: null,
                     }
 
                     if (!old?.pages.length) {

@@ -7,6 +7,7 @@ import { trpc } from "@/app/_trpc/client"
 import LogoMark from "../LogoMark"
 import CodeBlock from "./CodeBlock"
 import SourceNote, { splitSource } from "./SourceNote"
+import MethodNote from "./MethodNote"
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { format } from "date-fns"
@@ -94,6 +95,9 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                         message.text
                     )}
                     {answer?.source ? <SourceNote {...answer.source} isMultiFile={isMultiFile} /> : null}
+                    {answer && message.retrieval ? (
+                        <MethodNote retrieval={message.retrieval} isMultiFile={isMultiFile} />
+                    ) : null}
                     {message.id !== 'loading-message' ? (
                         <div
                             className={cn(

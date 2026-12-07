@@ -9,7 +9,9 @@ import SelectionBar from "./SelectionBar"
 import { MAX_CHAT_FILES } from "@/config/chat"
 import { useState } from "react"
 import {
+    AlertCircle,
     Ghost,
+    Loader2,
     MessageSquare,
     Plus,
 } from "lucide-react"
@@ -29,7 +31,11 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
     const searchParams = useSearchParams();
     const query = searchParams.get('search') ?? '';
 
-    const { data: files, isLoading } = trpc.getUserFiles.useQuery({ query })
+    const { data: files, isLoading } = trpc.getUserFiles.useQuery({ query }, {
+        // keep checking while a file is still being processed
+        refetchInterval: (files) =>
+            files?.some((f) => f.uploadStatus === 'PROCESSING') ? 3000 : false,
+    })
 
     // files ticked for a chat about several of them
     const [selected, setSelected] = useState<{ id: string; name: string }[]>([])
@@ -79,6 +85,22 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
                                                     {file.name}
                                                 </h3>
                                             </div>
+                                            {file.uploadStatus === 'FAILED' ? (
+                                                <p
+                                                    title={file.failureReason ?? undefined}
+                                                    className='flex items-center gap-1 text-xs leading-4 text-red-600 dark:text-red-400'>
+                                                    <AlertCircle className='h-3.5 w-3.5 shrink-0' />
+                                                    <span className='truncate'>
+                                                        <span className='font-semibold'>Failed.</span>{' '}
+                                                        {file.failureReason ?? 'Upload it again to see why.'}
+                                                    </span>
+                                                </p>
+                                            ) : file.uploadStatus === 'PROCESSING' ? (
+                                                <p className='flex items-center gap-1 text-xs leading-4 text-blue-600 dark:text-blue-400'>
+                                                    <Loader2 className='h-3.5 w-3.5 shrink-0 animate-spin' />
+                                                    Processing...
+                                                </p>
+                                            ) : null}
                                         </div>
                                     </div>
                                 </Link>

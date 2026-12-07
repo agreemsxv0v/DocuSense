@@ -84,8 +84,8 @@ PDF, DOCX, TXT, CSV and XLSX. Old `.doc` and `.xls` files are not supported; sav
 
 | Plan | File size | PDF pages | Text in other files |
 |---|---|---|---|
-| Free | 4 MB | 5 | 500,000 characters |
-| Pro | 16 MB | 25 | 2,000,000 characters |
+| Free | 4 MB | 25 | 500,000 characters |
+| Pro | 16 MB | 100 | 2,000,000 characters |
 
 A file over the page or text limit is marked as failed. Spreadsheet views show the first 500 rows of each sheet.
 
@@ -97,7 +97,9 @@ File reading is in `src/lib/documents.ts`.
 2. Create a free account at [Pinecone](https://pinecone.io), copy an API key and set `PINECONE_API_KEY`.
 3. Restart the server.
 
-The Pinecone index (`docusense`, 768 dimensions, cosine) is created automatically. Documents up to 250,000 characters are sent to Gemini whole. Larger ones are searched with Pinecone, and are indexed on upload or on their first question.
+The Pinecone index (`docusense`, 768 dimensions, cosine) is created automatically. Documents up to 600,000 characters are sent to Gemini whole. Larger ones are searched with Pinecone, and are indexed on upload or on their first question, resuming after a rate limit.
+
+A question about one detail also uses search (RAG) for PDF, Word and text files of 20,000 to 80,000 characters (larger ones too, if already indexed). Counting, summarising, comparing, follow-up questions and spreadsheets read everything. Each answer says which method it used.
 
 The models can be changed with `GEMINI_CHAT_MODEL` and `GEMINI_EMBEDDING_MODEL`. The free tier has rate limits, and Google may use free-tier data to improve its products, so do not upload private documents.
 

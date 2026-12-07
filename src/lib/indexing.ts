@@ -5,19 +5,28 @@ import { PDFLoader } from 'langchain/document_loaders/fs/pdf'
 import { RecursiveCharacterTextSplitter } from 'langchain/text_splitter'
 
 import { extractText, getExtension } from './documents'
-import { embed } from './gemini'
+import { embed, EMBEDDING_BATCH } from './gemini'
 import { getIndex } from './pinecone'
+import { needsWholeDocument } from './question'
 
-const UPSERT_BATCH = 100
 const TOP_K = 8
 
-// Documents up to this size go to Gemini whole (about 60,000 tokens). Larger
-// ones are searched, which needs them embedded first.
-export const FULL_TEXT_LIMIT = 250_000
+// Documents up to this size go to Gemini whole (roughly 200,000 tokens), which
+// covers every free plan file. Larger ones are searched, which needs them
+// embedded first, and the free tier embeds slowly.
+export const FULL_TEXT_LIMIT = 600_000
+
+// A question about one detail is searched even when everything would fit, once
+// the text is long enough for that to leave something out. Indexing it while
+// the user waits is only possible within about a minute of the free limit.
+export const SEARCH_FROM = 20_000
+export const INDEX_WHILE_WAITING = 80_000
+
+const textLength = (documents: Document[]) =>
+  documents.reduce((total, doc) => total + doc.pageContent.length, 0)
 
 export const fitsInOneRequest = (documents: Document[]) =>
-  documents.reduce((total, doc) => total + doc.pageContent.length, 0) <=
-  FULL_TEXT_LIMIT
+  textLength(documents) <= FULL_TEXT_LIMIT
 
 export const isAiConfigured = () =>
   Boolean(process.env.GEMINI_API_KEY && process.env.PINECONE_API_KEY)
@@ -30,7 +39,7 @@ export const loadDocuments = async (blob: Blob, fileName: string) => {
   return [new Document({ pageContent: await extractText(blob, extension) })]
 }
 
-export const indexDocuments = async (fileId: string, documents: Document[]) => {
+const toChunks = async (documents: Document[]) => {
   const chunks = await new RecursiveCharacterTextSplitter({
     chunkSize: 2000,
     chunkOverlap: 200,
@@ -46,22 +55,56 @@ export const indexDocuments = async (fileId: string, documents: Document[]) => {
     .filter(Boolean)
 
   if (!texts.length) throw new Error('No readable text found in this file')
+  return texts
+}
 
-  const vectors = await embed(texts, 'RETRIEVAL_DOCUMENT')
+const chunkId = (fileId: string, i: number) => `${fileId}-${i}`
+
+/**
+ * Embeds a file in small batches and saves each one at once, so after a
+ * failure (usually the per-minute limit) the next try carries on from there.
+ */
+export const indexDocuments = async (
+  fileId: string,
+  documents: Document[],
+  isUrgent = false
+) => {
+  const texts = await toChunks(documents)
   const index = await getIndex()
+  const vectors: number[][] = []
 
-  for (let i = 0; i < texts.length; i += UPSERT_BATCH) {
+  for (let i = 0; i < texts.length; i += EMBEDDING_BATCH) {
+    const batch = texts.slice(i, i + EMBEDDING_BATCH)
+    const ids = batch.map((_, j) => chunkId(fileId, i + j))
+    const { records } = await index.fetch({ namespace: fileId, ids })
+
+    // saved by an earlier try
+    if (ids.every((id) => records[id])) {
+      vectors.push(...ids.map((id) => records[id]!.values!))
+      continue
+    }
+
+    const embedded = await embed(batch, 'RETRIEVAL_DOCUMENT', isUrgent)
     await index.upsert({
       namespace: fileId,
-      records: texts.slice(i, i + UPSERT_BATCH).map((text, j) => ({
-        id: `${fileId}-${i + j}`,
-        values: vectors[i + j]!,
+      records: batch.map((text, j) => ({
+        id: ids[j]!,
+        values: embedded[j]!,
         metadata: { text },
       })),
     })
+    vectors.push(...embedded)
   }
 
   return { texts, vectors }
+}
+
+/** Batches are saved in order, so the last chunk means all of them are there. */
+const isFullyIndexed = async (fileId: string, documents: Document[]) => {
+  const lastId = chunkId(fileId, (await toChunks(documents)).length - 1)
+  const index = await getIndex()
+  const { records } = await index.fetch({ namespace: fileId, ids: [lastId] })
+  return Boolean(records[lastId])
 }
 
 const similarity = (a: number[], b: number[]) => {
@@ -110,22 +153,25 @@ const wholeText = (documents: Document[]) =>
     .join('\n\n')
 
 /**
- * Passages relevant to the question, for large files. One that was never
- * indexed is indexed on its first question.
+ * Passages relevant to the question, for large files. One that is not fully
+ * indexed is finished on its next question.
  */
 const findPassages = async (
   file: StoredFile,
   documents: Document[],
   vector: number[],
   topK: number,
-  onStep: OnStep
+  onStep: OnStep,
+  isUrgent: boolean
 ) => {
   onStep('searching')
-  const passages = await search(file.id, vector, topK)
-  if (passages.length) return passages
+  if (await isFullyIndexed(file.id, documents)) {
+    const passages = await search(file.id, vector, topK)
+    if (passages.length) return passages
+  }
 
   onStep('preparing')
-  const { texts, vectors } = await indexDocuments(file.id, documents)
+  const { texts, vectors } = await indexDocuments(file.id, documents, isUrgent)
 
   // Pinecone needs a few seconds before new vectors are searchable,
   // so rank this first answer's passages here instead of waiting
@@ -137,9 +183,9 @@ const findPassages = async (
 }
 
 /**
- * What Gemini needs to answer: the whole text of the files when it is small
- * enough, otherwise the best passages of each. With several files every part
- * is headed by its file name.
+ * What Gemini needs to answer: the whole text of the files, or the parts of
+ * each that match the question (RAG). With several files every part is headed
+ * by its file name. `parts` is how many passages were used, 0 for everything.
  */
 export const getContext = async (
   files: StoredFile[],
@@ -154,21 +200,51 @@ export const getContext = async (
   const heading = (file: StoredFile) =>
     files.length > 1 ? `=== FILE: ${file.name} ===\n` : ''
 
-  if (fitsInOneRequest(loaded.flatMap(({ documents }) => documents))) {
-    const text = loaded
+  const everything = () => ({
+    isComplete: true,
+    parts: 0,
+    text: loaded
       .map(({ file, documents }) => heading(file) + wholeText(documents))
-      .join('\n\n')
-    return { isComplete: true, text }
+      .join('\n\n'),
+  })
+
+  const bestParts = async (isUrgent: boolean) => {
+    const [vector] = await embed([question], 'RETRIEVAL_QUERY')
+    // each file gets a share, so comparing them stays possible
+    const topK = Math.max(3, Math.ceil(TOP_K / files.length))
+
+    const sections: string[] = []
+    let parts = 0
+    for (const { file, documents } of loaded) {
+      const passages = await findPassages(file, documents, vector!, topK, onStep, isUrgent)
+      parts += passages.length
+      sections.push(heading(file) + passages.join('\n\n---\n\n'))
+    }
+    return { isComplete: false, parts, text: sections.join('\n\n') }
   }
 
-  const [vector] = await embed([question], 'RETRIEVAL_QUERY')
-  // each file gets a share, so comparing them stays possible
-  const topK = Math.max(3, Math.ceil(TOP_K / files.length))
+  const allDocuments = loaded.flatMap(({ documents }) => documents)
+  if (!fitsInOneRequest(allDocuments)) return bestParts(false)
 
-  const parts: string[] = []
-  for (const { file, documents } of loaded) {
-    const passages = await findPassages(file, documents, vector!, topK, onStep)
-    parts.push(heading(file) + passages.join('\n\n---\n\n'))
+  const length = textLength(allDocuments)
+  // finding a particular row by meaning works badly, so spreadsheets stay whole
+  const hasSpreadsheet = files.some((file) => /\.(csv|xlsx)$/i.test(file.name))
+
+  if (length < SEARCH_FROM || hasSpreadsheet || needsWholeDocument(question)) {
+    return everything()
   }
-  return { isComplete: false, text: parts.join('\n\n') }
+
+  // everything fits anyway, so any trouble with searching falls back to that
+  try {
+    if (length > INDEX_WHILE_WAITING) {
+      const ready = await Promise.all(
+        loaded.map(({ file, documents }) => isFullyIndexed(file.id, documents))
+      )
+      if (!ready.every(Boolean)) return everything()
+    }
+    return await bestParts(true)
+  } catch (error) {
+    console.error('Search failed, sending the whole text instead', error)
+    return everything()
+  }
 }

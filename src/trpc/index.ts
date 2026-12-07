@@ -224,6 +224,7 @@ export const appRouter = router({
           isUserMessage: true,
           createdAt: true,
           text: true,
+          retrieval: true,
         },
       })
 
@@ -251,7 +252,11 @@ export const appRouter = router({
 
       if (!file) return { status: 'PENDING' as const }
 
-      return { status: file.uploadStatus, stage: file.processingStage }
+      return {
+        status: file.uploadStatus,
+        stage: file.processingStage,
+        reason: file.failureReason,
+      }
     }),
   
   getFile: privateProcedure
