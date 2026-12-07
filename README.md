@@ -30,8 +30,8 @@ You need [Node.js](https://nodejs.org) 22 or newer and Git.
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/agreemsxv0v/Book_Banter.git
-cd Book_Banter
+git clone https://github.com/agreemsxv0v/DocuSense.git
+cd DocuSense
 npm ci --legacy-peer-deps
 ```
 
