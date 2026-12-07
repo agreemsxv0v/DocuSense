@@ -10,9 +10,10 @@ import { useResizeDetector } from "react-resize-detector"
 
 interface PdfFullscreenProps {
     fileUrl: string
+    darkPages: boolean
 }
 
-const PdfFullscreen = ({ fileUrl }: PdfFullscreenProps) => {
+const PdfFullscreen = ({ fileUrl, darkPages }: PdfFullscreenProps) => {
     const [isOpen, setIsOpen] = useState(false)
     const [numPages, setNumPages] = useState<number>()
 
@@ -41,7 +42,7 @@ const PdfFullscreen = ({ fileUrl }: PdfFullscreenProps) => {
                 <SimpleBar
                     autoHide={false}
                     className='max-h-[calc(100vh-10rem)] mt-6'>
-                    <div ref={ref}>
+                    <div ref={ref} className={darkPages ? 'pdf-dark' : undefined}>
                         <Document
                             loading={
                                 <div className='flex justify-center'>

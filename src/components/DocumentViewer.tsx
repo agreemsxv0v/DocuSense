@@ -42,7 +42,7 @@ const SheetTable = ({ sheets }: { sheets: Sheet[] }) => {
   return (
     <div>
       {sheets.length > 1 ? (
-        <div className='mb-3 inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-zinc-100 p-1'>
+        <div className='mb-3 inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 p-1'>
           {sheets.map((sheet, i) => {
             const isActive = i === active
             return (
@@ -53,14 +53,14 @@ const SheetTable = ({ sheets }: { sheets: Sheet[] }) => {
                 onClick={() => setActive(i)}
                 className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold tracking-wide transition ${
                   isActive
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-zinc-500 hover:bg-white/60 hover:text-zinc-800'
+                    ? 'bg-white dark:bg-zinc-900 text-blue-600 shadow-sm'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:bg-white/60 dark:hover:bg-zinc-800/60 hover:text-zinc-800 dark:hover:text-zinc-200'
                 }`}>
                 <Table2 className='h-3.5 w-3.5' />
                 {sheet.name}
                 <span
                   className={`rounded-full px-1.5 text-[10px] ${
-                    isActive ? 'bg-blue-50 text-blue-600' : 'bg-zinc-200 text-zinc-500'
+                    isActive ? 'bg-blue-50 dark:bg-blue-950 text-blue-600' : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
                   }`}>
                   {/* the first row holds the column titles */}
                   {Math.max(sheet.rows.length - 1, 0)}
@@ -74,12 +74,12 @@ const SheetTable = ({ sheets }: { sheets: Sheet[] }) => {
       <table className='border-collapse text-sm'>
         <tbody>
           {rows.slice(0, MAX_ROWS).map((row, i) => (
-            <tr key={i} className={i === 0 ? 'bg-zinc-100 font-medium' : ''}>
+            <tr key={i} className={i === 0 ? 'bg-zinc-100 dark:bg-zinc-800 font-medium' : ''}>
               {row.map((cell, j) => (
                 <td
                   key={j}
                   title={cell}
-                  className='max-w-[16rem] truncate border border-zinc-200 px-2 py-1'>
+                  className='max-w-[16rem] truncate border border-zinc-200 dark:border-zinc-800 px-2 py-1'>
                   {cell}
                 </td>
               ))}
@@ -89,7 +89,7 @@ const SheetTable = ({ sheets }: { sheets: Sheet[] }) => {
       </table>
 
       {rows.length > MAX_ROWS ? (
-        <p className='pt-3 text-sm text-zinc-500'>
+        <p className='pt-3 text-sm text-zinc-500 dark:text-zinc-400'>
           Showing the first {MAX_ROWS} of {rows.length} rows.
         </p>
       ) : null}
@@ -120,7 +120,7 @@ const DocumentViewer = ({
   }, [url, extension])
 
   return (
-    <div className='w-full min-w-0 bg-white rounded-md shadow h-[60vh] lg:h-[calc(100vh-7rem)] overflow-auto p-4'>
+    <div className='w-full min-w-0 bg-white dark:bg-zinc-900 rounded-md shadow h-[60vh] lg:h-[calc(100vh-7rem)] overflow-auto p-4'>
       {error ? (
         <p className='text-sm text-red-600'>Couldn&apos;t open this file: {error}</p>
       ) : !content ? (
@@ -131,7 +131,7 @@ const DocumentViewer = ({
         <pre className='whitespace-pre-wrap break-words text-sm'>{content.text}</pre>
       ) : content.type === 'html' ? (
         <div
-          className='prose max-w-none'
+          className='prose dark:prose-invert max-w-none'
           dangerouslySetInnerHTML={{ __html: content.html }}
         />
       ) : (
