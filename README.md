@@ -9,8 +9,9 @@ Upload a document and have a conversation with it.
 | Sign up and sign in | Working |
 | Dashboard | Working |
 | PDF upload and viewer | Working |
-| Word (.docx), .txt, .csv and Excel (.xlsx) | New: upload and viewer |
+| Word (.docx), .txt, .csv and Excel (.xlsx) | Working |
 | Chat with a file | Needs Gemini and Pinecone keys (see [Enabling chat](#enabling-chat)) |
+| Chat with up to 5 files together | Working (needs the same keys) |
 | Paid plan (Stripe) | Not set up or tested |
 
 ## Tech stack

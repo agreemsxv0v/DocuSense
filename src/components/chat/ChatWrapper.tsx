@@ -137,7 +137,7 @@ const ChatPanel = ({
     return (
         <div className="relative min-h-full bg-zinc-50 dark:bg-zinc-950 flex flex-col justify-between gap-2">
             <div className="flex-1 justify-between flex flex-col mb-20">
-                <Messages fileId={fileId} />
+                <Messages target={{ fileId }} />
             </div>
 
             <ChatInput />
@@ -156,7 +156,7 @@ const ChatWrapper = (props: ChatWrapperProps) => {
     );
 
     return (
-        <ChatContextProvider fileId={props.fileId} isReady={data?.status === "SUCCESS"}>
+        <ChatContextProvider target={{ fileId: props.fileId }} isReady={data?.status === "SUCCESS"}>
             <ChatPanel {...props} data={data} isLoading={isLoading} />
         </ChatContextProvider>
     );

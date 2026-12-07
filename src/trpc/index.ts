@@ -13,6 +13,7 @@ import {
 import { PLANS } from '@/config/stripe'
 import { absoluteUrl } from "@/lib/utils";
 import { deleteStoredCopies } from "@/lib/cleanup";
+import { MAX_CHAT_FILES, MIN_CHAT_FILES } from "@/config/chat";
 
 type NameFilter = {
   contains: string;
@@ -88,9 +89,48 @@ export const appRouter = router({
 
     return await db.file.findMany({
       where: whereCondition,
-      include: { _count: { select: { messages: true } } },
+      include: { _count: { select: { messages: true, chats: true } } },
     });
   }),
+
+  createChat: privateProcedure
+    .input(z.object({ fileIds: z.array(z.string()).max(MAX_CHAT_FILES) }))
+    .mutation(async ({ ctx, input }) => {
+      const ids = Array.from(new Set(input.fileIds))
+      const files = await db.file.findMany({
+        where: { id: { in: ids }, userId: ctx.userId, uploadStatus: 'SUCCESS' },
+        select: { id: true },
+      })
+
+      if (ids.length < MIN_CHAT_FILES || files.length !== ids.length) {
+        throw new TRPCError({ code: 'BAD_REQUEST' })
+      }
+
+      return db.chat.create({
+        data: { userId: ctx.userId, files: { connect: files } },
+      })
+    }),
+
+  getChats: privateProcedure.query(({ ctx }) =>
+    db.chat.findMany({
+      where: { userId: ctx.userId },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        files: { select: { name: true } },
+        _count: { select: { messages: true } },
+      },
+    })
+  ),
+
+  deleteChat: privateProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      // its messages go with it
+      const { count } = await db.chat.deleteMany({
+        where: { id: input.id, userId: ctx.userId },
+      })
+      if (!count) throw new TRPCError({ code: 'NOT_FOUND' })
+    }),
 
   createStripeSession: privateProcedure.mutation(async ({ ctx }) => {
       const { userId } = ctx
@@ -153,28 +193,28 @@ export const appRouter = router({
       z.object({
         limit: z.number().min(1).max(100).nullish(),
         cursor: z.string().nullish(),
-        fileId: z.string(),
+        fileId: z.string().optional(),
+        chatId: z.string().optional(),
       })
     )
     .query(async ({ ctx, input }) => {
       const { userId } = ctx
-      const { fileId, cursor } = input
+      const { fileId, chatId, cursor } = input
       const limit = input.limit ?? INFINITE_QUERY_LIMIT
 
-      const file = await db.file.findFirst({
-        where: {
-          id: fileId,
-          userId,
-        },
-      })
+      if (Boolean(fileId) === Boolean(chatId)) {
+        throw new TRPCError({ code: 'BAD_REQUEST' })
+      }
 
-      if (!file) throw new TRPCError({ code: 'NOT_FOUND' })
+      const owner = chatId
+        ? await db.chat.findFirst({ where: { id: chatId, userId } })
+        : await db.file.findFirst({ where: { id: fileId, userId } })
+
+      if (!owner) throw new TRPCError({ code: 'NOT_FOUND' })
 
       const messages = await db.message.findMany({
         take: limit + 1,
-        where: {
-          fileId,
-        },
+        where: chatId ? { chatId } : { fileId },
         orderBy: {
           createdAt: 'desc',
         },
@@ -247,6 +287,8 @@ export const appRouter = router({
     await db.$transaction([
       db.message.deleteMany({ where: { fileId: file.id } }),
       db.file.delete({ where: { id: file.id } }),
+      // chats keep their other files; one left with none is removed
+      db.chat.deleteMany({ where: { userId, files: { none: {} } } }),
     ])
     return file
   }),

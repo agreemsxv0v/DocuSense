@@ -8,13 +8,15 @@ import { NextRequest } from 'next/server'
 
 const HISTORY_LENGTH = 6
 
-const SYSTEM_PROMPT = `You answer questions about the user's document, in markdown.
+const SYSTEM_PROMPT = `You answer questions about the user's document or documents, in markdown.
+When several files are given, mention in your sentences which file each fact comes from.
 Answer from the document content provided and the conversation so far.
 If the user asks for something the document does not contain, such as a solution or an explanation, you may use your general knowledge.
 Never guess what the document itself says: if a detail about it is missing, say it is not in the document.
 Do not write web addresses that are not in the document.
 
-Start every answer with one line saying where it came from, exactly in one of these forms:
+Start every answer with one line saying where it came from, exactly in one of these forms.
+The word after SOURCE is always document, mixed or general, never a file name:
 [[SOURCE: document]] when everything comes from the document (also when you say something is not in it)
 [[SOURCE: mixed | short web search phrase]] when part comes from your general knowledge
 [[SOURCE: general | short web search phrase]] when none of it comes from the document
@@ -34,11 +36,16 @@ export const POST = async (req: NextRequest) => {
 
   if (!userId) return new Response('Please sign in again.', { status: 401 })
 
-  const { fileId, message } = SendMessageValidator.parse(body)
+  const { fileId, chatId, message } = SendMessageValidator.parse(body)
 
-  const file = await db.file.findFirst({ where: { id: fileId, userId } })
+  const files = chatId
+    ? (await db.chat.findFirst({ where: { id: chatId, userId }, include: { files: true } }))?.files
+    : await db.file.findMany({ where: { id: fileId, userId } })
 
-  if (!file) return new Response('File not found.', { status: 404 })
+  if (!files?.length) return new Response('File not found.', { status: 404 })
+
+  // which conversation the messages belong to
+  const conversation = chatId ? { chatId } : { fileId }
 
   if (!isAiConfigured()) {
     return new Response('Chat needs GEMINI_API_KEY and PINECONE_API_KEY in .env.', {
@@ -48,14 +55,14 @@ export const POST = async (req: NextRequest) => {
 
   const history = (
     await db.message.findMany({
-      where: { fileId },
+      where: conversation,
       orderBy: { createdAt: 'desc' },
       take: HISTORY_LENGTH,
     })
   ).reverse()
 
   await db.message.create({
-    data: { text: message, isUserMessage: true, userId, fileId },
+    data: { text: message, isUserMessage: true, userId, ...conversation },
   })
 
   // The reply is one JSON event per line, so the page can show each step
@@ -68,7 +75,7 @@ export const POST = async (req: NextRequest) => {
 
       try {
         send({ step: 'reading' })
-        const context = await getContext(file, message, (step) => send({ step }))
+        const context = await getContext(files, message, (step) => send({ step }))
 
         send({ step: 'writing' })
         const stream = await streamChat({
@@ -80,12 +87,12 @@ export const POST = async (req: NextRequest) => {
             })),
             {
               role: 'user',
-              text: `${context.isComplete ? 'FULL CONTENT' : 'ONLY SOME PARTS'} OF "${file.name}":\n\n${context.text}\n\nQUESTION: ${message}`,
+              text: `${context.isComplete ? 'FULL CONTENT' : 'ONLY SOME PARTS'} OF ${files.map((f) => `"${f.name}"`).join(', ')}:\n\n${context.text}\n\nQUESTION: ${message}`,
             },
           ],
           onComplete: async (answer) => {
             await db.message.create({
-              data: { text: answer, isUserMessage: false, fileId, userId },
+              data: { text: answer, isUserMessage: false, userId, ...conversation },
             })
           },
         })

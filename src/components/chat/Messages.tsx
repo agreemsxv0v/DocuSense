@@ -7,15 +7,16 @@ import AnswerProgress from "./AnswerProgress"
 import { useContext, useEffect, useRef } from "react"
 import { ChatContext } from "./ChatContext"
 import { useIntersection } from '@mantine/hooks'
+import type { ChatTarget } from "@/types/chat"
 
 interface MessagesProps {
-    fileId: string
+    target: ChatTarget
 }
 
-const Messages = ({ fileId }: MessagesProps) => {
+const Messages = ({ target }: MessagesProps) => {
     const { isLoading: isAiThinking } = useContext(ChatContext)
     const { data, isLoading, fetchNextPage } = trpc.getFileMessages.useInfiniteQuery({
-        fileId,
+        ...target,
         limit: INFINITE_QUERY_LIMIT
     },
         {

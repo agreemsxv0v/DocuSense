@@ -15,7 +15,7 @@ const LABELS: Record<ChatStep, string> = {
 
 /** Shows what the server is doing until the answer starts to appear. */
 const AnswerProgress = () => {
-    const { steps } = useContext(ChatContext)
+    const { steps, isMultiFile } = useContext(ChatContext)
 
     // searching and preparing only happen for large files
     const order: ChatStep[] = ['reading', 'opening']
@@ -24,7 +24,11 @@ const AnswerProgress = () => {
     order.push('writing')
     const latest = steps[steps.length - 1] ?? 'reading'
 
-    return <StepList steps={order.map((step) => LABELS[step])} current={order.indexOf(latest)} />
+    const labels = order.map((step) =>
+        isMultiFile ? LABELS[step].replace('the document', 'the files') : LABELS[step]
+    )
+
+    return <StepList steps={labels} current={order.indexOf(latest)} />
 }
 
 export default AnswerProgress

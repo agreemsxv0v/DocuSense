@@ -76,74 +76,99 @@ const similarity = (a: number[], b: number[]) => {
   return dot / (Math.sqrt(normA * normB) || 1)
 }
 
-const search = async (fileId: string, vector: number[]) => {
+const search = async (fileId: string, vector: number[], topK: number) => {
   const index = await getIndex()
   const { matches } = await index.query({
     namespace: fileId,
     vector,
-    topK: TOP_K,
+    topK,
     includeMetadata: true,
   })
   return matches.map((match) => String(match.metadata?.text ?? ''))
 }
+
+type StoredFile = { id: string; name: string; url: string }
+type OnStep = (step: 'opening' | 'searching' | 'preparing') => void
+
+const downloadDocuments = async (file: StoredFile) => {
+  const response = await fetch(file.url)
+  if (!response.ok) throw new Error(`Download failed (${response.status})`)
+  const documents = await loadDocuments(await response.blob(), file.name)
+
+  if (!documents.some((doc) => doc.pageContent.trim())) {
+    throw new Error(`No readable text found in ${file.name}`)
+  }
+  return documents
+}
+
+const wholeText = (documents: Document[]) =>
+  documents
+    .map((doc) => {
+      const page = doc.metadata?.loc?.pageNumber
+      return `${page ? `[Page ${page}]\n` : ''}${doc.pageContent}`
+    })
+    .join('\n\n')
 
 /**
  * Passages relevant to the question, for large files. One that was never
  * indexed is indexed on its first question.
  */
 const findPassages = async (
-  file: { id: string; name: string; url: string },
-  question: string,
-  onStep: (step: 'searching' | 'preparing') => void = () => {}
+  file: StoredFile,
+  documents: Document[],
+  vector: number[],
+  topK: number,
+  onStep: OnStep
 ) => {
-  const [vector] = await embed([question], 'RETRIEVAL_QUERY')
-
   onStep('searching')
-  const passages = await search(file.id, vector!)
+  const passages = await search(file.id, vector, topK)
   if (passages.length) return passages
 
   onStep('preparing')
-  const response = await fetch(file.url)
-  if (!response.ok) throw new Error(`Download failed (${response.status})`)
-  const { texts, vectors } = await indexDocuments(
-    file.id,
-    await loadDocuments(await response.blob(), file.name)
-  )
+  const { texts, vectors } = await indexDocuments(file.id, documents)
 
   // Pinecone needs a few seconds before new vectors are searchable,
   // so rank this first answer's passages here instead of waiting
   return texts
-    .map((text, i) => ({ text, score: similarity(vector!, vectors[i]!) }))
+    .map((text, i) => ({ text, score: similarity(vector, vectors[i]!) }))
     .sort((a, b) => b.score - a.score)
-    .slice(0, TOP_K)
+    .slice(0, topK)
     .map(({ text }) => text)
 }
 
-/** The whole document when it is small enough, otherwise the best passages. */
+/**
+ * What Gemini needs to answer: the whole text of the files when it is small
+ * enough, otherwise the best passages of each. With several files every part
+ * is headed by its file name.
+ */
 export const getContext = async (
-  file: { id: string; name: string; url: string },
+  files: StoredFile[],
   question: string,
-  onStep: (step: 'opening' | 'searching' | 'preparing') => void
+  onStep: OnStep
 ) => {
   onStep('opening')
-  const response = await fetch(file.url)
-  if (!response.ok) throw new Error(`Download failed (${response.status})`)
-  const documents = await loadDocuments(await response.blob(), file.name)
+  const loaded = await Promise.all(
+    files.map(async (file) => ({ file, documents: await downloadDocuments(file) }))
+  )
 
-  if (!documents.some((doc) => doc.pageContent.trim())) {
-    throw new Error('No readable text found in this file')
-  }
+  const heading = (file: StoredFile) =>
+    files.length > 1 ? `=== FILE: ${file.name} ===\n` : ''
 
-  if (fitsInOneRequest(documents)) {
-    const text = documents
-      .map((doc) => {
-        const page = doc.metadata?.loc?.pageNumber
-        return `${page ? `[Page ${page}]\n` : ''}${doc.pageContent}`
-      })
+  if (fitsInOneRequest(loaded.flatMap(({ documents }) => documents))) {
+    const text = loaded
+      .map(({ file, documents }) => heading(file) + wholeText(documents))
       .join('\n\n')
     return { isComplete: true, text }
   }
 
-  const passages = await findPassages(file, question, onStep)
-  return { isComplete: false, text: passages.join('\n\n---\n\n') }
+  const [vector] = await embed([question], 'RETRIEVAL_QUERY')
+  // each file gets a share, so comparing them stays possible
+  const topK = Math.max(3, Math.ceil(TOP_K / files.length))
+
+  const parts: string[] = []
+  for (const { file, documents } of loaded) {
+    const passages = await findPassages(file, documents, vector!, topK, onStep)
+    parts.push(heading(file) + passages.join('\n\n---\n\n'))
+  }
+  return { isComplete: false, text: parts.join('\n\n') }
 }
