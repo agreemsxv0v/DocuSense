@@ -37,7 +37,7 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
             <div
                 ref={ref}
                 className={cn(
-                    'relative flex h-8 w-8 shrink-0 items-center justify-center',
+                    'relative flex h-6 w-6 shrink-0 items-center justify-center sm:h-8 sm:w-8',
                     {
                         'order-2': message.isUserMessage,
                         'order-1': !message.isUserMessage,
@@ -45,14 +45,14 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                     }
                 )}>
                 {message.isUserMessage ? (
-                    <UserAvatar imageUrl={profile?.imageUrl ?? ''} email={profile?.email} />
+                    <UserAvatar className='h-6 w-6 text-xs sm:h-8 sm:w-8 sm:text-sm' imageUrl={profile?.imageUrl ?? ''} email={profile?.email} />
                 ) : (
                     <LogoMark className={cn('h-full w-full', { 'logo-answering': isAnswering })} />
                 )}
             </div>
             <div
                 className={cn(
-                    'flex min-w-0 max-w-[85%] flex-col space-y-2 text-base mx-2',
+                    'flex min-w-0 max-w-[calc(100%-2.25rem)] flex-col space-y-2 text-sm mx-1.5 sm:mx-2 sm:max-w-[85%] sm:text-base',
                     {
                         'order-1 items-end': message.isUserMessage,
                         'order-2 items-start': !message.isUserMessage,
@@ -60,7 +60,7 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                 )}>
                 <div
                     className={cn(
-                        'px-4 py-2 rounded-lg inline-block max-w-full break-words',
+                        'px-3 py-2 sm:px-4 rounded-lg inline-block max-w-full break-words',
                         {
                             'bg-blue-100 text-blue-950 dark:bg-blue-500/20 dark:text-blue-50':
                                 message.isUserMessage,
@@ -85,7 +85,7 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                                 ),
                             }}
                             // the default article spacing is too airy for a chat bubble
-                            className={cn('prose dark:prose-invert max-w-none prose-pre:overflow-x-auto leading-6 prose-p:my-2 prose-ul:my-2 prose-ol:my-2 prose-li:my-0.5 prose-headings:mt-3 prose-headings:mb-1 prose-table:my-2 [&_table]:block [&_table]:overflow-x-auto [&_li>p]:my-0 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0', {
+                            className={cn('prose prose-sm sm:prose-base dark:prose-invert max-w-none prose-pre:overflow-x-auto leading-[1.375rem] sm:leading-6 prose-p:my-2 prose-ul:my-2 prose-ol:my-2 prose-li:my-0.5 prose-headings:mt-3 prose-headings:mb-1 prose-table:my-2 [&_table]:block [&_table]:overflow-x-auto [&_li>p]:my-0 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0', {
                                 'text-blue-950 dark:text-blue-50': message.isUserMessage,
                             })}
                         >

@@ -1,7 +1,7 @@
 import { Send } from "lucide-react"
 import { Button } from "../ui/button"
 import { Textarea } from "../ui/textarea"
-import { useContext, useRef } from "react"
+import { useContext, useEffect, useRef } from "react"
 import { ChatContext } from "./ChatContext"
 
 interface ChatInputProps {
@@ -13,6 +13,11 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
     const { addMessage, handleInputChange, isLoading, isQueued, message } = useContext(ChatContext);
 
     const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+    // ready to type with a mouse and keyboard; on phones this would jump the page
+    useEffect(() => {
+        if (window.matchMedia('(pointer: fine)').matches) textareaRef.current?.focus()
+    }, [])
 
     return (
         <div className='absolute bottom-0 left-0 w-full'>
@@ -30,7 +35,6 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                 rows={1}
                                 ref={textareaRef}
                                 maxRows={4}
-                                autoFocus
                                 onChange={handleInputChange}
                                 value={message}
                                 onKeyDown={(e) => {
