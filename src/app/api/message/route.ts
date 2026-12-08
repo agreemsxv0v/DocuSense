@@ -6,6 +6,9 @@ import type { ChatEvent } from '@/types/chat'
 import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server'
 import { NextRequest } from 'next/server'
 
+// seconds a hosted request may run; large files and rate limit retries are slow
+export const maxDuration = 300
+
 const HISTORY_LENGTH = 6
 
 const SYSTEM_PROMPT = `You answer questions about the user's document or documents, in markdown.

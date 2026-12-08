@@ -2,8 +2,9 @@
 import { useRouter, useSearchParams } from "next/navigation"
 import { trpc } from "../_trpc/client"
 import { Loader2 } from "lucide-react"
+import { Suspense } from "react"
 
-const Page = () => {
+const AuthCallback = () => {
     const router = useRouter()
 
     const searchParams = useSearchParams()
@@ -37,5 +38,12 @@ const Page = () => {
         </div>
     )
 }
+
+// Next.js requires a Suspense boundary around useSearchParams
+const Page = () => (
+    <Suspense>
+        <AuthCallback />
+    </Suspense>
+)
 
 export default Page
