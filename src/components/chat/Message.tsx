@@ -86,7 +86,8 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                             }}
                             // the default article spacing is too airy for a chat bubble
                             className={cn('prose prose-sm sm:prose-base dark:prose-invert max-w-none prose-pre:overflow-x-auto leading-[1.375rem] sm:leading-6 prose-p:my-2 prose-ul:my-2 prose-ol:my-2 prose-li:my-0.5 prose-headings:mt-3 prose-headings:mb-1 prose-table:my-2 [&_table]:block [&_table]:overflow-x-auto [&_li>p]:my-0 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0', {
-                                'text-blue-950 dark:text-blue-50': message.isUserMessage,
+                                // keep the line breaks the user typed
+                                'text-blue-950 dark:text-blue-50 [&_p]:whitespace-pre-line': message.isUserMessage,
                             })}
                         >
                             {answer ? answer.text : message.text}
