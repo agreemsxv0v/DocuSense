@@ -38,7 +38,10 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                 onChange={handleInputChange}
                                 value={message}
                                 onKeyDown={(e) => {
-                                    if (e.key === 'Enter' && !e.shiftKey) {
+                                    // phones have no Shift+Enter: there Enter starts a new line
+                                    // and the button sends
+                                    const isTouch = window.matchMedia('(pointer: coarse)').matches
+                                    if (e.key === 'Enter' && !e.shiftKey && !isTouch) {
                                         e.preventDefault()
                                         if (isDisabled) return
 
