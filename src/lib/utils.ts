@@ -20,13 +20,14 @@ export function constructMetadata({
   title = "DocuSense - chat with your documents",
   description = "DocuSense makes it easy to chat with your PDF, Word, Excel, CSV and text files.",
   image = "/thumbnail.png",
-  icons = "/favicon.ico",
+  // apple: the picture used by "Add to Home Screen" on iPhone
+  icons = { icon: "/favicon.ico", apple: "/apple-touch-icon.png" },
   noIndex = false,
 }: {
   title?: string
   description?: string
   image?: string
-  icons?: string
+  icons?: Metadata["icons"]
     noIndex?: boolean,
   themeColor?: string
 } = {}): Metadata {
@@ -49,6 +50,8 @@ export function constructMetadata({
       images: [image]
     },
     icons,
+    // opens from the Home Screen like an app, without the browser bars
+    appleWebApp: { capable: true, title: "DocuSense", statusBarStyle: "black" },
     metadataBase: new URL(absoluteUrl('/')),
     ...(noIndex && {
       robots: {
