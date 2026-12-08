@@ -20,6 +20,22 @@ type NameFilter = {
   mode: 'insensitive';
 };
 
+// the server stops after 5 minutes, so a file still processing long after that never will finish
+const STUCK_AFTER_MS = 10 * 60 * 1000
+
+const failStuckFiles = (userId: string) =>
+  db.file.updateMany({
+    where: {
+      userId,
+      uploadStatus: 'PROCESSING',
+      createdAt: { lt: new Date(Date.now() - STUCK_AFTER_MS) },
+    },
+    data: {
+      uploadStatus: 'FAILED',
+      failureReason: 'Processing stopped. Delete it and upload it again.',
+    },
+  })
+
 export const appRouter = router({
   // who is signed in, for showing their picture in the chat
   getProfile: privateProcedure.query(async ({ ctx }) => {
@@ -86,6 +102,8 @@ export const appRouter = router({
         },
       };
     }
+
+    await failStuckFiles(userId)
 
     return await db.file.findMany({
       where: whereCondition,
@@ -243,6 +261,8 @@ export const appRouter = router({
   getFileUploadStatus: privateProcedure
     .input(z.object({ fileId: z.string() }))
     .query(async ({ input, ctx }) => {
+      await failStuckFiles(ctx.userId)
+
       const file = await db.file.findFirst({
         where: {
           id: input.fileId,

@@ -38,6 +38,9 @@ const BillingForm = ({
                     })
                 }
             },
+            onError: () => {
+                toast({ title: 'Payments are not available yet', description: 'The Pro plan cannot be bought at the moment.', variant: 'destructive' })
+            },
         })
 
     return (

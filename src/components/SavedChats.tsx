@@ -5,6 +5,7 @@ import { MessagesSquare, Trash } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
 import { Button } from './ui/button'
+import { useToast } from './ui/use-toast'
 import {
     Dialog,
     DialogContent,
@@ -17,6 +18,7 @@ import {
 /** The user's chats that cover several files. */
 const SavedChats = () => {
     const utils = trpc.useUtils()
+    const { toast } = useToast()
     const { data: chats } = trpc.getChats.useQuery()
     const [deletingId, setDeletingId] = useState<string | null>(null)
 
@@ -25,6 +27,9 @@ const SavedChats = () => {
             setDeletingId(null)
             utils.getChats.invalidate()
             utils.getUserFiles.invalidate()
+        },
+        onError: () => {
+            toast({ title: 'Could not delete the chat', description: 'Please try again.', variant: 'destructive' })
         },
     })
 

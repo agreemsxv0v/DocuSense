@@ -7,6 +7,7 @@ import FileIcon from "./FileIcon"
 import SavedChats from "./SavedChats"
 import SelectionBar from "./SelectionBar"
 import { MAX_CHAT_FILES } from "@/config/chat"
+import { Button } from "./ui/button"
 import { useState } from "react"
 import {
     AlertCircle,
@@ -31,7 +32,7 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
     const searchParams = useSearchParams();
     const query = searchParams.get('search') ?? '';
 
-    const { data: files, isLoading } = trpc.getUserFiles.useQuery({ query }, {
+    const { data: files, isLoading, isError, refetch } = trpc.getUserFiles.useQuery({ query }, {
         // keep checking while a file is still being processed
         refetchInterval: (files) =>
             files?.some((f) => f.uploadStatus === 'PROCESSING') ? 3000 : false,
@@ -146,6 +147,13 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
                 </ul>
             ) : isLoading ? (
                 <Skeleton height={100} className='my-2' count={3} />
+            ) : isError ? (
+                <div className='mt-16 flex flex-col items-center gap-2 text-center'>
+                    <AlertCircle className='h-8 w-8 text-red-500' />
+                    <h3 className='font-semibold text-xl'>Couldn&apos;t load your files</h3>
+                    <p>They are safe. Check your connection and try again.</p>
+                    <Button variant='outline' onClick={() => refetch()}>Try again</Button>
+                </div>
             ) : (
                 <div className='mt-16 flex flex-col items-center gap-2'>
                     <Ghost className='h-8 w-8 text-zinc-800 dark:text-zinc-200' />

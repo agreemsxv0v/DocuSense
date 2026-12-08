@@ -219,20 +219,20 @@ const Page = async () => {
                             className: 'w-full',
                             variant: 'secondary',
                           })}>
-                          {user ? 'Upgrade now' : 'Sign up'}
+                          {user ? 'Go to dashboard' : 'Sign up'}
                           <ArrowRight className='h-5 w-5 ml-1.5' />
                         </Link>
                       ) : user ? (
                         <UpgradeButton />
                       ) : (
-                        <Link
+                        <a
                           href='/api/auth/register'
                           className={buttonVariants({
                             className: 'w-full',
                           })}>
-                          {user ? 'Upgrade now' : 'Sign up'}
+                          Sign up
                           <ArrowRight className='h-5 w-5 ml-1.5' />
-                        </Link>
+                        </a>
                       )}
                     </div>
                   </div>

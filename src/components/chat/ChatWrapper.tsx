@@ -143,8 +143,8 @@ const ChatWrapper = (props: ChatWrapperProps) => {
             fileId: props.fileId,
         },
         {
-            refetchInterval: (data) =>
-                data?.status === "SUCCESS" || data?.status === "FAILED" ? false : 500,
+            refetchInterval: (data, query) =>
+                query.state.error || data?.status === "SUCCESS" || data?.status === "FAILED" ? false : 500,
         }
     );
 

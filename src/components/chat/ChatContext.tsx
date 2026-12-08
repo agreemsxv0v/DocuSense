@@ -11,6 +11,8 @@ type StreamResponse = {
     handleInputChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => void,
     isLoading: boolean,
     isQueued: boolean,
+    /** until the whole answer has arrived */
+    isSending: boolean,
     /** what the server has started doing for the current question */
     steps: ChatStep[],
     isMultiFile: boolean,
@@ -22,6 +24,7 @@ export const ChatContext = createContext<StreamResponse>({
     handleInputChange: () => { },
     isLoading: false,
     isQueued: false,
+    isSending: false,
     steps: [],
     isMultiFile: false,
 })
@@ -45,7 +48,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
     const { toast } = useToast()
     const backupMessage = useRef('');
 
-    const { mutate: sendMessage } = useMutation({
+    const { mutate: sendMessage, isLoading: isSending } = useMutation({
         mutationFn: async ({
             message,
         }: {
@@ -58,6 +61,8 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                     message,
                 }),
             })
+
+            if (response.status === 401) window.location.replace('/api/auth/login')
 
             if (!response.ok) {
                 throw new Error((await response.text()) || 'Failed to send message')
@@ -235,7 +240,8 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
     }
 
     const addMessage = () => {
-        if (!message.trim()) return
+        // one answer at a time: a second one would overwrite the one still arriving
+        if (!message.trim() || isSending) return
         if (!isReady) return setIsQueued(true)
         sendMessage({ message })
     }
@@ -255,6 +261,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                 handleInputChange,
                 isLoading,
                 isQueued,
+                isSending,
                 steps,
                 isMultiFile: 'chatId' in target,
             }}>

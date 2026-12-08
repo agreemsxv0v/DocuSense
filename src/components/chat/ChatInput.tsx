@@ -10,7 +10,7 @@ interface ChatInputProps {
 
 const ChatInput = ({ isDisabled }: ChatInputProps) => {
 
-    const { addMessage, handleInputChange, isLoading, isQueued, message } = useContext(ChatContext);
+    const { addMessage, handleInputChange, isSending, isQueued, message } = useContext(ChatContext);
 
     const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -55,7 +55,7 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                             />
 
                             <Button
-                                disabled={isLoading || isDisabled}
+                                disabled={isSending || isDisabled}
                                 className='absolute bottom-[5px] right-[5px] h-8 w-8 p-0'
                                 aria-label='send message'
                                 onClick={() => {

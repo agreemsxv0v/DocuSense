@@ -10,7 +10,7 @@ const AuthCallback = () => {
     const searchParams = useSearchParams()
     const origin = searchParams.get('origin')
 
-    trpc.authCallback.useQuery(
+    const { isError } = trpc.authCallback.useQuery(
         undefined,
         {
             onSuccess: ({ success }) => {
@@ -21,19 +21,25 @@ const AuthCallback = () => {
             },
             onError: (err) => {
                 if (err.data?.code === "UNAUTHORIZED") {
-                    router.push("/sign-in")
+                    // a full page load, as sign-in leaves the app for Kinde
+                    window.location.replace("/api/auth/login")
                 }
             },
-            retry: true,
+            // signed out will not change by asking again; other failures may pass
+            retry: (count, err) => err.data?.code !== "UNAUTHORIZED" && count < 10,
             retryDelay: 500
         }
     )
+
     return (
-        <div className="w-full mt-24 flex justify-center">
+        <div className="w-full mt-24 flex justify-center px-4 text-center">
             <div className="flex flex-col items-center gap-2">
                 <Loader2 className="h-8 w-8 animate-spin text-zinc-800 dark:text-zinc-200" />
                 <h3 className="font-semibold text-xl">Setting up your account....</h3>
                 <p>You will be redirected automatically.</p>
+                <a href="/api/auth/login" className="text-sm text-blue-600 underline dark:text-blue-400">
+                    {isError ? "Something went wrong. Sign in again" : "Not moving? Sign in"}
+                </a>
             </div>
         </div>
     )

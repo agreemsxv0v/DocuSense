@@ -75,6 +75,9 @@ const UploadDropzone = ({ isSubscribed }: { isSubscribed: boolean }) => {
     return (
         <Dropzone
             multiple={false}
+            // the label below already opens the file picker; opening it a second time
+            // from the dropzone breaks choosing a file on iPhone
+            noClick
             accept={FILE_ACCEPT}
             validator={(file) =>
                 // while dragging, the browser does not reveal the name yet
