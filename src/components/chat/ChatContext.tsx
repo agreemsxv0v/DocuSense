@@ -171,7 +171,8 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                 (old) => {
                     const question = {
                         createdAt: new Date().toISOString(),
-                        id: crypto.randomUUID(),
+                        // temporary until saved; crypto.randomUUID is missing on plain http (phone testing)
+                        id: `question-${Date.now()}`,
                         text: message,
                         isUserMessage: true,
                         retrieval: null,
