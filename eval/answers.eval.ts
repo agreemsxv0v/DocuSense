@@ -116,7 +116,8 @@ const check = async (test: Case, answer: { text: string; method: string }) => {
       if (files.length) problems.push('made a file nobody asked for')
     } else {
       const made = files.find((file) => file.kind === test.file && file.isComplete && file.body.length > 40)
-      if (!made) problems.push(`no complete ${test.file} file in the answer`)
+      if (!made) problems.push(`no complete ${test.file} file in the answer: ${body.slice(0, 300).replace(/\n/g, ' / ')}`)
+      else if (made.unverified.length) problems.push(`names or numbers not in the document: ${made.unverified.join(', ')}`)
       else if (test.file === 'pdf') await makePdf({ title: made.title, markdown: made.body })
     }
   }

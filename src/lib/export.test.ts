@@ -10,7 +10,7 @@ describe('splitExports', () => {
     const { text, files } = splitExports('Here it is.\n[[PDF: Travel summary]]\n# Title\n- one\n[[/PDF]]\nDone.')
     expect(text).toBe('Here it is.\n\nDone.')
     expect(files).toEqual([
-      { kind: 'pdf', title: 'Travel summary', body: '# Title\n- one', isComplete: true },
+      { kind: 'pdf', title: 'Travel summary', body: '# Title\n- one', isComplete: true, unverified: [] },
     ])
   })
 
@@ -56,5 +56,85 @@ describe('summarizeExports', () => {
     expect(out).toContain('Here you go.')
     expect(out).toContain('PDF file "Report"')
     expect(out).not.toContain('secret body')
+  })
+})
+
+import { findUnverified, verifyExports } from './export'
+
+const resume = 'AGREEM SAINI\nCGI March 2025 – Present\nAssociate System Engineer\nCorrected overstatements of 8.5% to 101%. Reports have 16 worksheets. Total 3,482.50. Contact me@x.example'
+
+describe('findUnverified', () => {
+  it('flags a changed name', () => {
+    expect(findUnverified('Worked at CGM as an engineer.', resume)).toEqual(['CGM'])
+  })
+  it('accepts what the document says, however it is written', () => {
+    expect(findUnverified('Worked at CGI. Fixed costs by 8.5% to 101%. Total 3482.50, 16 worksheets.', resume)).toEqual([])
+  })
+  it('flags a number that is not there', () => {
+    expect(findUnverified('It has 17 worksheets and costs 3,482.60', resume)).toEqual(['17', '3482.60'])
+  })
+  it('flags an address that is not there', () => {
+    expect(findUnverified('Mail you@x.example or me@x.example', resume)).toEqual(['you@x.example'])
+  })
+  it('ignores capitals that only start a line, cell or sentence', () => {
+    const text = '# Overview\n- Profession: engineer\n| Summary | Result |\nHello there. Fine.'
+    expect(findUnverified(text, resume)).toEqual([])
+  })
+  it('flags a capitalized word in the middle of a sentence', () => {
+    expect(findUnverified('He moved to Berlin for work', resume)).toEqual(['Berlin'])
+  })
+  it('does not flag small numbers or list numbers', () => {
+    expect(findUnverified('1. First\n2. Second step has 3 parts', resume)).toEqual([])
+  })
+  it('accepts a word that is in the question', () => {
+    expect(findUnverified('About Berlin', resume, 'summarize it for Berlin')).toEqual([])
+  })
+})
+
+describe('verifyExports', () => {
+  it('writes the missing terms into the closing marker, and splitExports reads them', () => {
+    const saved = verifyExports('Here.\n[[PDF: Resume]]\nWorked at CGM for 16 worksheets.\n[[/PDF]]', resume)
+    expect(saved).toContain('[[/PDF|CGM]]')
+    expect(splitExports(saved).files[0]!.unverified).toEqual(['CGM'])
+    expect(splitExports(saved).text).toBe('Here.')
+  })
+  it('leaves a clean file and a plain answer as they are', () => {
+    const clean = '[[CSV: Pay]]\na,b\n[[/CSV]]'
+    expect(verifyExports(clean, resume)).toBe(clean)
+    expect(verifyExports('No files here.', resume)).toBe('No files here.')
+  })
+})
+
+describe('findUnverified on a real summary', () => {
+  const doc = `AGREEM SAINI
+Software Engineer (Python, REST APIs) | B.E. - Computer Science and Engineering
+Professional Summary
+Software Engineer and CS graduate with 1+ years of experience writing production Python and React code, building REST APIs and microservices with FastAPI and Flask, and delivering automation tools in an Agile team. Built data-driven services across AWS, Azure, GCP, and OCI.
+CGI March 2025 – Present
+Associate System Engineer
+FinOps Platform Python, FastAPI, REST APIs, Elasticsearch, Kubernetes
+Debugged cloud pricing and Elasticsearch data-retrieval issues, correcting cost overstatements of 8.5% to 101%.
+Built and deployed a FastAPI reporting service on Kubernetes that generates monthly cloud cost reports (16 worksheets).
+Self-Service Analytics Platform React, Ant Design, Python, Flask, PostgreSQL, Playwright, Superset
+Built a proof-of-concept AI analytics bot in Apache Superset.
+Rajiv Gandhi Institute of Technology, Bengaluru 2020 – 2024
+Bachelor of Engineering – Computer Science and Engineering CGPA: 8.15/10
+BOOK_BANTER 2023 – 2024
+Python, Flask, REST APIs, LLMs, RAG, Hugging Face, AWS S3
+GPT-3.5 Turbo and Hugging Face models`
+
+  const summary = `# Summary of Agreem Saini's Resume
+## Overview
+- Name: Agreem Saini
+- Education: B.E. in Computer Science and Engineering from Rajiv Gandhi Institute of Technology, Bengaluru (2020 – 2024, CGPA: 8.15/10)
+## Key Experience & Projects
+- CGM (Associate System Engineer, March 2025 – Present):
+  - Built a cross-cloud price comparison engine for AWS, Azure, GCP, and OCI.
+  - Developed Flask REST APIs, React frontend components, and a proof-of-concept AI analytics bot in Apache Superset.
+- BOOK_BANTER Project (2023 – 2024):
+  - Built an AI document intelligence application using Python, Flask, GPT-3.5 Turbo, Hugging Face, and a RAG pipeline.`
+
+  it('finds only the wrong company name', () => {
+    expect(findUnverified(summary, doc)).toEqual(['CGM'])
   })
 })

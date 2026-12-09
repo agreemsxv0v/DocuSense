@@ -16,7 +16,7 @@ const save = (data: BlobPart, type: string, name: string) => {
 }
 
 /** Download button for a file the user asked for. The PDF is built when it is clicked. */
-const ExportButton = ({ file, source }: { file: ExportFile; source?: string }) => {
+const ExportButton = ({ file, source, isMultiFile }: { file: ExportFile; source?: string; isMultiFile?: boolean }) => {
     const [isWorking, setIsWorking] = useState(false)
     const [failed, setFailed] = useState(false)
     const isPdf = file.kind === 'pdf'
@@ -69,6 +69,16 @@ const ExportButton = ({ file, source }: { file: ExportFile; source?: string }) =
                 </span>
                 {isWorking ? <Loader2 className='h-4 w-4 animate-spin' /> : <Download className='h-4 w-4' />}
             </button>
+            {file.unverified.length ? (
+                <p className='mt-1 flex max-w-sm items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400'>
+                    <AlertTriangle className='mt-0.5 h-3.5 w-3.5 shrink-0' />
+                    <span className='min-w-0 break-words'>
+                        Not found in {isMultiFile ? 'your files' : 'your document'}, so check before you use this file:{' '}
+                        <span className='font-medium'>{file.unverified.join(', ')}</span>. A figure that was
+                        calculated can appear here too.
+                    </span>
+                </p>
+            ) : null}
             {failed ? (
                 <p className='mt-1 flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400'>
                     <AlertTriangle className='h-3.5 w-3.5' /> The file could not be made. Please try again.
