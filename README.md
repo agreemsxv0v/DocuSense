@@ -186,6 +186,10 @@ A file over the page or text limit is marked as failed, with the reason. Scanned
 
 Files between 80,000 and 600,000 characters are only searched for a detail if they have already been indexed. Each answer shows which method was used.
 
+### Downloads
+
+Ask in the chat for a file, for example "summarize this as a PDF" or "give me this table as a CSV", and a download button appears under the answer. The PDF is built in the browser from the answer, so nothing extra is stored or sent. PDFs cover Latin text only: characters from other scripts are replaced with "?".
+
 The Gemini free tier has per-minute limits. If you reach one, wait a minute and ask again.
 
 ## Payments

@@ -1,0 +1,81 @@
+'use client'
+
+import { useState } from 'react'
+import { AlertTriangle, Download, FileText, Loader2, Sheet } from 'lucide-react'
+import { fileNameFor, type ExportFile } from '@/lib/export'
+
+const save = (data: BlobPart, type: string, name: string) => {
+    const url = URL.createObjectURL(new Blob([data], { type }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = name
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+/** Download button for a file the user asked for. The PDF is built when it is clicked. */
+const ExportButton = ({ file, source }: { file: ExportFile; source?: string }) => {
+    const [isWorking, setIsWorking] = useState(false)
+    const [failed, setFailed] = useState(false)
+    const isPdf = file.kind === 'pdf'
+    const Icon = isPdf ? FileText : Sheet
+
+    if (!file.isComplete) {
+        return (
+            <div className='mt-2 flex items-center gap-2 rounded-md border border-zinc-300 bg-white/60 px-3 py-2 text-sm text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900/60 dark:text-zinc-300'>
+                <Loader2 className='h-4 w-4 animate-spin' />
+                Preparing your {isPdf ? 'PDF' : 'CSV'}...
+            </div>
+        )
+    }
+
+    const download = async () => {
+        setIsWorking(true)
+        setFailed(false)
+        try {
+            const name = fileNameFor(file.title)
+            if (isPdf) {
+                // loaded now, as most chats never need it
+                const { makePdf } = await import('@/lib/make-pdf')
+                const bytes = await makePdf({ title: file.title, markdown: file.body, source })
+                save(bytes, 'application/pdf', `${name}.pdf`)
+            } else {
+                // the byte order mark makes Excel read accents correctly
+                save('﻿' + file.body + '\n', 'text/csv;charset=utf-8', `${name}.csv`)
+            }
+        } catch (error) {
+            console.error('Could not make the file', error)
+            setFailed(true)
+        } finally {
+            setIsWorking(false)
+        }
+    }
+
+    return (
+        <div className='mt-2'>
+            <button
+                type='button'
+                onClick={download}
+                disabled={isWorking}
+                className='flex w-full max-w-sm items-center gap-3 rounded-md border border-zinc-300 bg-white px-3 py-2 text-left text-sm transition hover:bg-zinc-50 disabled:opacity-70 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800'>
+                <Icon className='h-5 w-5 shrink-0 text-blue-600 dark:text-blue-400' />
+                <span className='min-w-0 flex-1'>
+                    <span className='block truncate font-medium'>{file.title}</span>
+                    <span className='block text-xs text-zinc-500 dark:text-zinc-400'>
+                        {isPdf ? 'PDF document' : 'CSV spreadsheet'}
+                    </span>
+                </span>
+                {isWorking ? <Loader2 className='h-4 w-4 animate-spin' /> : <Download className='h-4 w-4' />}
+            </button>
+            {failed ? (
+                <p className='mt-1 flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400'>
+                    <AlertTriangle className='h-3.5 w-3.5' /> The file could not be made. Please try again.
+                </p>
+            ) : null}
+        </div>
+    )
+}
+
+export default ExportButton
