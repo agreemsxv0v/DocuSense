@@ -34,7 +34,7 @@ vi.mock('@/db', () => ({
     },
   },
 }))
-vi.mock('@/lib/gemini', () => ({ GeminiError: m.GeminiError, streamChat: m.streamChat }))
+vi.mock('@/lib/gemini', () => ({ GeminiError: m.GeminiError, TIMEOUT_STATUS: 504, streamChat: m.streamChat }))
 vi.mock('@/lib/indexing', () => ({ getContext: m.getContext, isAiConfigured: m.isAiConfigured }))
 
 import { POST } from './route'
@@ -174,6 +174,14 @@ describe('POST /api/message', () => {
 
     const list = await events(await ask())
     expect(list.at(-1).error).toMatch(/limit/)
+    expect(m.deleteMessages).toHaveBeenCalled()
+  })
+
+  it('says so when Gemini does not answer in time, and gives the question back', async () => {
+    m.streamChat.mockRejectedValue(new m.GeminiError('slow', 504))
+
+    const list = await events(await ask())
+    expect(list.at(-1).error).toMatch(/did not answer in time/)
     expect(m.deleteMessages).toHaveBeenCalled()
   })
 

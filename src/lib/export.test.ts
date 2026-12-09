@@ -151,3 +151,11 @@ describe('findUnverified with text that runs words together', () => {
     expect(findUnverified('Uses GI daily.', 'The RAIL logic')).toEqual(['GI'])
   })
 })
+
+describe('a file the model did not close', () => {
+  it('is closed when the answer is saved', () => {
+    const saved = verifyExports('Here.\n[[PDF: Report]]\n# Title\nWorked at CGM.', 'Worked at CGI.')
+    const { files } = splitExports(saved)
+    expect(files[0]).toMatchObject({ isComplete: true, unverified: ['CGM'] })
+  })
+})
