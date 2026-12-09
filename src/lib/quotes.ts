@@ -1,0 +1,119 @@
+// Quotes that prove an answer, and the check that they are really in the document.
+//
+// The model ends an answer with lines such as [[QUOTE: "exact words"]]. Before the
+// answer is saved, the server looks for those words in the text the model was given
+// and rewrites each tag with the result:
+//   [[QUOTE|ok|page 3|exact words]]   found, and where
+//   [[QUOTE|no||exact words]]         not found anywhere: the model made it up or changed it
+
+const MODEL_TAG = /\[\[QUOTE:\s*["“]?([\s\S]*?)["”]?\s*\]\]/g
+const CHECKED_TAG = /\[\[QUOTE\|(ok|no)\|([^|\]]*)\|([\s\S]*?)\]\]/g
+// a tag that is still arriving, or is cut off
+const UNFINISHED_TAG = /\[\[?(?:Q(?:U(?:O(?:T(?:E[\s\S]*)?)?)?)?)?$/
+
+const MAX_QUOTES = 3
+// a few characters would match almost anywhere
+const MIN_LENGTH = 6
+
+const normalize = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[‘’“”"'`*_]/g, '')
+    .replace(/[‐-―]/g, '-')
+    // a table row is quoted with tabs or bars between its cells, sometimes written out as \t
+    .replace(/\\[tnr]|\|/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+type Segment = { file?: string; page?: number; text: string }
+
+// the model is given "=== FILE: name ===" headings (several files) and "[Page 3]" lines (PDFs)
+const MARKERS = /^(?:=== FILE: (.+?) ===|\[Page (\d+)\])[ \t]*$/gm
+
+const toSegments = (context: string): Segment[] => {
+  const segments: Segment[] = []
+  let file: string | undefined
+  let page: number | undefined
+  let from = 0
+
+  const close = (to: number) => {
+    const text = normalize(context.slice(from, to))
+    if (text) segments.push({ file, page, text })
+  }
+
+  for (const match of Array.from(context.matchAll(MARKERS))) {
+    close(match.index!)
+    if (match[1] !== undefined) {
+      file = match[1]
+      page = undefined
+    } else {
+      page = Number(match[2])
+    }
+    from = match.index! + match[0].length
+  }
+  close(context.length)
+  return segments
+}
+
+const where = (segment: Segment) =>
+  [segment.file, segment.page ? `page ${segment.page}` : '']
+    .filter(Boolean)
+    .join(', ')
+    // these characters separate the parts of a checked tag
+    .replace(/[|\]]/g, ' ')
+
+/** Looks for a quote in the text given to the model. "..." in a quote means words left out. */
+export const findQuote = (segments: Segment[], quote: string) => {
+  const parts = normalize(quote)
+    .split(/\s*(?:\.\.\.|…)\s*/)
+    .filter(Boolean)
+  if (parts.join('').length < MIN_LENGTH) return null
+
+  const holdsAll = (text: string) => parts.every((part) => text.includes(part))
+
+  const segment = segments.find(({ text }) => holdsAll(text))
+  if (segment) return { where: where(segment) }
+
+  // the words may run across a page break
+  return holdsAll(segments.map(({ text }) => text).join(' ')) ? { where: '' } : null
+}
+
+/** Marks every quote in an answer as found or not found in the text the model was given. */
+export const verifyQuotes = (answer: string, context: string) => {
+  const segments = toSegments(context)
+  let count = 0
+
+  return answer.replace(MODEL_TAG, (_tag, quote: string) => {
+    if (++count > MAX_QUOTES) return ''
+    const clean = quote.replace(/\s+/g, ' ').trim().replace(/\]\]/g, '] ]')
+    const found = findQuote(segments, clean)
+    return found
+      ? `[[QUOTE|ok|${found.where}|${clean}]]`
+      : `[[QUOTE|no||${clean}]]`
+  })
+}
+
+export type Quote = {
+  /** pending: written by the model but not checked yet, so it is not shown */
+  status: 'ok' | 'no' | 'pending'
+  where: string
+  text: string
+}
+
+/** Takes the quote tags out of an answer, for showing them apart from the text. */
+export const splitQuotes = (answer: string): { text: string; quotes: Quote[] } => {
+  const quotes: Quote[] = []
+
+  const text = answer
+    .replace(CHECKED_TAG, (_tag, status: 'ok' | 'no', where: string, quote: string) => {
+      quotes.push({ status, where, text: quote.trim() })
+      return ''
+    })
+    .replace(MODEL_TAG, (_tag, quote: string) => {
+      quotes.push({ status: 'pending', where: '', text: quote.trim() })
+      return ''
+    })
+    .replace(UNFINISHED_TAG, '')
+
+  return { text: text.trimEnd(), quotes }
+}

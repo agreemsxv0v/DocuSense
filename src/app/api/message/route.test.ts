@@ -106,6 +106,53 @@ describe('POST /api/message', () => {
     expect(m.deleteMessages).not.toHaveBeenCalled()
   })
 
+  describe('quotes', () => {
+    const answerWith = (answer: string) =>
+      m.streamChat.mockImplementation(async ({ onComplete }) => {
+        await onComplete(answer)
+        return textStream(answer)
+      })
+    const saved = () => m.createMessage.mock.calls[1]![0].data.text as string
+
+    beforeEach(() => {
+      m.getContext.mockResolvedValue({
+        isComplete: true,
+        parts: 0,
+        text: '[Page 3]\nNew hires receive a laptop budget of EUR 1,430.',
+      })
+    })
+
+    it('marks a quote found in the document, with its page', async () => {
+      answerWith('EUR 1,430.\n[[QUOTE: "laptop budget of EUR 1,430"]]')
+      await events(await ask())
+      expect(saved()).toContain('[[QUOTE|ok|page 3|laptop budget of EUR 1,430]]')
+    })
+
+    it('marks a quote that is not in the document', async () => {
+      answerWith('EUR 2,000.\n[[QUOTE: "laptop budget of EUR 2,000"]]')
+      await events(await ask())
+      expect(saved()).toContain('[[QUOTE|no||laptop budget of EUR 2,000]]')
+    })
+
+    it('does not send earlier quotes back to the model', async () => {
+      m.findMessages.mockResolvedValue([
+        { text: 'EUR 1,430.\n[[QUOTE|ok|page 3|laptop budget]]', isUserMessage: false },
+        { text: 'What is the laptop budget?', isUserMessage: true },
+      ])
+      m.streamChat.mockResolvedValue(textStream('ok'))
+      await events(await ask())
+
+      const turns = m.streamChat.mock.calls[0]![0].turns as { text: string }[]
+      expect(JSON.stringify(turns)).not.toContain('QUOTE')
+    })
+
+    it('asks the model for quotes', async () => {
+      m.streamChat.mockResolvedValue(textStream('ok'))
+      await events(await ask())
+      expect(m.streamChat.mock.calls[0]![0].system).toContain('[[QUOTE:')
+    })
+  })
+
   it('shows an error, and removes the question, when Gemini returns no text', async () => {
     m.streamChat.mockResolvedValue(textStream())
 

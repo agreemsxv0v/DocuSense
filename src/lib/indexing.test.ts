@@ -12,7 +12,7 @@ vi.mock('./pinecone', () => ({
   getIndex: async () => ({ fetch: m.fetch, upsert: m.upsert }),
 }))
 
-import { indexDocuments } from './indexing'
+import { indexDocuments, indexingPlan } from './indexing'
 
 // about 30 chunks of roughly 2000 characters, so two batches of 20
 const documents = [new Document({ pageContent: ('lorem ipsum dolor sit amet. ').repeat(2300) })]
@@ -55,5 +55,41 @@ describe('indexDocuments', () => {
 
   it('works without a progress callback', async () => {
     await expect(indexDocuments('f1', documents)).resolves.toBeDefined()
+  })
+})
+
+describe('indexingPlan', () => {
+  const text = (length: number) => [new Document({ pageContent: 'a'.repeat(length) })]
+
+  beforeEach(() => {
+    vi.stubEnv('GEMINI_API_KEY', 'key')
+    vi.stubEnv('PINECONE_API_KEY', 'key')
+  })
+
+  it('leaves short files alone, as they are sent whole', () => {
+    expect(indexingPlan(text(5_000), 'note.txt')).toBe('none')
+    expect(indexingPlan(text(19_999), 'note.txt')).toBe('none')
+  })
+
+  it('indexes mid-size files in the background, up to the point they stop fitting', () => {
+    expect(indexingPlan(text(20_000), 'report.txt')).toBe('background')
+    expect(indexingPlan(text(200_000), 'report.docx')).toBe('background')
+    expect(indexingPlan(text(600_000), 'report.pdf')).toBe('background')
+  })
+
+  it('requires indexing for files too big to send whole', () => {
+    expect(indexingPlan(text(600_001), 'manual.txt')).toBe('required')
+    expect(indexingPlan(text(600_001), 'big.csv')).toBe('required')
+  })
+
+  it('keeps mid-size spreadsheets whole', () => {
+    expect(indexingPlan(text(300_000), 'orders.csv')).toBe('none')
+    expect(indexingPlan(text(300_000), 'staff.XLSX')).toBe('none')
+  })
+
+  it('does nothing without the AI keys', () => {
+    vi.stubEnv('PINECONE_API_KEY', '')
+    expect(indexingPlan(text(700_000), 'manual.txt')).toBe('none')
+    expect(indexingPlan(text(100_000), 'report.txt')).toBe('none')
   })
 })

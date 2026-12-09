@@ -9,9 +9,8 @@ import { PLANS } from '@/config/stripe'
 import { getExtension } from '@/lib/documents'
 import { deleteChunks } from '@/lib/cleanup'
 import {
-  fitsInOneRequest,
   indexDocuments,
-  isAiConfigured,
+  indexingPlan,
   loadDocuments,
 } from '@/lib/indexing'
 
@@ -37,7 +36,14 @@ export const proMiddleware = async (options: Parameters<typeof middleware>[0]) =
   return metadata
 }
 
-const onUploadComplete = async ({
+/** True when the file was deleted meanwhile, after removing what was just indexed. */
+const dropIfDeleted = async (fileId: string) => {
+  if (await db.file.findUnique({ where: { id: fileId } })) return false
+  await deleteChunks(fileId)
+  return true
+}
+
+export const onUploadComplete = async ({
   metadata,
   file,
 }: {
@@ -97,9 +103,11 @@ const onUploadComplete = async ({
           return
         }
 
-        // Only large files need to be vectorized and indexed.
-        // A failure here still leaves the file viewable; chat retries on the first question.
-        if (isAiConfigured() && !fitsInOneRequest(docs)) {
+        // Large files can only be used once indexed. A failure here still leaves the
+        // file viewable; chat retries on the first question.
+        const indexing = indexingPlan(docs, file.name)
+
+        if (indexing === 'required') {
           await db.file.update({
             data: { processingStage: 'INDEXING' },
             where: { id: createdFile.id },
@@ -115,17 +123,25 @@ const onUploadComplete = async ({
             console.error('Indexing failed for', createdFile.name, error)
           )
 
-          // deleted while it was being indexed: remove what was just added
-          if (!(await db.file.findUnique({ where: { id: createdFile.id } }))) {
-            await deleteChunks(createdFile.id)
-            return
-          }
+          if (await dropIfDeleted(createdFile.id)) return
         }
 
         await db.file.update({
           data: { uploadStatus: 'SUCCESS' },
           where: { id: createdFile.id },
         })
+
+        // Mid-size files can be used straight away, as the whole text goes to the
+        // model. Indexing them now means later questions search instead, which
+        // finds details more reliably. If this is cut short, questions still work.
+        if (indexing === 'background') {
+          try {
+            await indexDocuments(createdFile.id, docs)
+            await dropIfDeleted(createdFile.id)
+          } catch (error) {
+            console.error('Background indexing failed for', createdFile.name, error)
+          }
+        }
       } catch (error) {
         console.log('File processing failed', error)
         await db.file.update({

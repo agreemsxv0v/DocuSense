@@ -8,6 +8,8 @@ import LogoMark from "../LogoMark"
 import CodeBlock from "./CodeBlock"
 import SourceNote, { splitSource } from "./SourceNote"
 import MethodNote from "./MethodNote"
+import QuoteNote from "./QuoteNote"
+import { splitQuotes } from "@/lib/quotes"
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { format } from "date-fns"
@@ -29,6 +31,9 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
     const answer = !message.isUserMessage && typeof message.text === 'string'
         ? splitSource(message.text)
         : undefined
+
+    // the words the answer relies on are shown apart from the answer
+    const quoted = answer ? splitQuotes(answer.text) : undefined
 
     return (
         <div className={cn('flex items-end', {
@@ -90,11 +95,12 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                                 'text-blue-950 dark:text-blue-50 [&_p]:whitespace-pre-line': message.isUserMessage,
                             })}
                         >
-                            {answer ? answer.text : message.text}
+                            {quoted ? quoted.text : message.text}
                         </ReactMarkdown>
                     ) : (
                         message.text
                     )}
+                    {quoted ? <QuoteNote quotes={quoted.quotes} isMultiFile={isMultiFile} /> : null}
                     {answer?.source ? <SourceNote {...answer.source} isMultiFile={isMultiFile} /> : null}
                     {answer && message.retrieval ? (
                         <MethodNote retrieval={message.retrieval} isMultiFile={isMultiFile} />

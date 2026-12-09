@@ -28,6 +28,23 @@ const textLength = (documents: Document[]) =>
 export const fitsInOneRequest = (documents: Document[]) =>
   textLength(documents) <= FULL_TEXT_LIMIT
 
+/**
+ * What to do with a file once it is read:
+ * - required: too big to send whole, so it must be indexed before it can be used
+ * - background: it fits, but searching gives better answers than sending all of
+ *   it, so it is indexed after it is ready (until then the whole text is used)
+ * - none: it is always sent whole
+ */
+export type IndexingPlan = 'required' | 'background' | 'none'
+
+export const indexingPlan = (documents: Document[], fileName: string): IndexingPlan => {
+  if (!isAiConfigured()) return 'none'
+  if (!fitsInOneRequest(documents)) return 'required'
+  // finding a particular row by meaning works badly, so spreadsheets stay whole
+  if (/\.(csv|xlsx)$/i.test(fileName)) return 'none'
+  return textLength(documents) >= SEARCH_FROM ? 'background' : 'none'
+}
+
 export const isAiConfigured = () =>
   Boolean(process.env.GEMINI_API_KEY && process.env.PINECONE_API_KEY)
 
