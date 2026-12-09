@@ -1,0 +1,43 @@
+name: Checks
+
+# Runs on every pull request and on every push to main. It uses no real secrets:
+# the build only needs these names to exist, so they get placeholder values.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: postgresql://user:password@localhost:5432/docusense
+      KINDE_CLIENT_ID: placeholder
+      KINDE_CLIENT_SECRET: placeholder
+      KINDE_ISSUER_URL: https://placeholder.kinde.com
+      KINDE_SITE_URL: http://localhost:3000
+      KINDE_POST_LOGOUT_REDIRECT_URL: http://localhost:3000
+      KINDE_POST_LOGIN_REDIRECT_URL: http://localhost:3000/dashboard
+      UPLOADTHING_TOKEN: placeholder
+      UPLOADTHING_SECRET: placeholder
+      UPLOADTHING_APP_ID: placeholder
+      GEMINI_API_KEY: placeholder
+      PINECONE_API_KEY: placeholder
+      STRIPE_SECRET_KEY: sk_test_placeholder
+      STRIPE_WEBHOOK_SECRET: whsec_placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Types
+        run: npx tsc --noEmit
+      - name: Tests
+        run: npm test
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
