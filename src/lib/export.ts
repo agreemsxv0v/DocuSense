@@ -110,7 +110,8 @@ const withoutPossessive = (word: string) => word.replace(/'s$/, '')
 
 /** Names, abbreviations, numbers and addresses in the text that the document does not contain. */
 export const findUnverified = (text: string, source: string, question = '') => {
-  const known = lower(`${source}\n${question}`)
+  const raw = `${source}\n${question}`
+  const known = lower(raw)
   const words = new Set(
     Array.from(known.matchAll(WORD), (match) => withoutPossessive(match[0]))
   )
@@ -139,6 +140,11 @@ export const findUnverified = (text: string, source: string, question = '') => {
     const isAcronym = /^\p{Lu}{2,}$/u.test(base)
     const isName = /^\p{Lu}\p{Ll}+$/u.test(base)
     if (!isAcronym && !isName) continue
+
+    // PDF text often runs words together ("CGIMarch 2025", "EngineeringCGPA"), so the
+    // word is looked for inside such runs too, where a capital letter starts a new word
+    const inRun = new RegExp(`${isAcronym ? '(?<!\\p{Lu})' : ''}${base}(?!\\p{Ll})`, 'u')
+    if (inRun.test(raw)) continue
 
     // a capital letter that starts a line, a cell or a sentence says nothing
     if (isName) {

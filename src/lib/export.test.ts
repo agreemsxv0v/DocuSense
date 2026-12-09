@@ -138,3 +138,16 @@ GPT-3.5 Turbo and Hugging Face models`
     expect(findUnverified(summary, doc)).toEqual(['CGM'])
   })
 })
+
+describe('findUnverified with text that runs words together', () => {
+  const glued = 'Work Experience\nCGIMarch 2025 – Present\nAssociate System EngineeringCGPA: 8.15/10\nBOOK_BANTER2023 – 2024\nPython, Flask'
+  it('finds a name that is there, even when it is stuck to the next word', () => {
+    expect(findUnverified('CGI (March 2025 – Present). BOOK_BANTER (2023 – 2024). CGPA: 8.15/10', glued)).toEqual([])
+  })
+  it('still catches a wrong name', () => {
+    expect(findUnverified('CGM (March 2025 – Present).', glued)).toEqual(['CGM'])
+  })
+  it('does not accept an acronym that is only part of a longer one', () => {
+    expect(findUnverified('Uses GI daily.', 'The RAIL logic')).toEqual(['GI'])
+  })
+})
