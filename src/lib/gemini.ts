@@ -17,23 +17,40 @@ type Retry = { times: number; delayMs: number; maxDelayMs: number }
 const QUICK: Retry = { times: 1, delayMs: 3_000, maxDelayMs: 30_000 }
 const PATIENT: Retry = { times: 4, delayMs: 20_000, maxDelayMs: 60_000 }
 
+// 504 is used for "no answer in time", whatever the cause
+export const TIMEOUT_STATUS = 504
+// how long to wait for Gemini to start answering, and between two pieces of an answer
+export const ANSWER_WAIT_MS = 60_000
+
 export class GeminiError extends Error {
   constructor(public status: number, message: string) {
     super(message)
   }
 }
 
-const request = async (path: string, body: unknown, retry: Retry) => {
+const request = async (path: string, body: unknown, retry: Retry, waitMs?: number) => {
   for (let attempt = 0; ; attempt++) {
-    const response = await fetch(`${API}/${path}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': process.env.GEMINI_API_KEY!,
-      },
-      body: JSON.stringify(body),
-      cache: 'no-store',
-    })
+    // gives up on a call that never answers; cleared once the answer starts, so a long one is not cut
+    const controller = new AbortController()
+    const timer = waitMs ? setTimeout(() => controller.abort(), waitMs) : undefined
+    let response: Response
+    try {
+      response = await fetch(`${API}/${path}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': process.env.GEMINI_API_KEY!,
+        },
+        body: JSON.stringify(body),
+        cache: 'no-store',
+        signal: controller.signal,
+      })
+    } catch (error) {
+      if (controller.signal.aborted) throw new GeminiError(TIMEOUT_STATUS, 'Gemini did not answer in time')
+      throw error
+    } finally {
+      clearTimeout(timer)
+    }
 
     if (response.ok) return response
 
@@ -113,7 +130,8 @@ export const streamChat = async ({
       generationConfig: { temperature: 0 },
       ...(canRunCode && { tools: [{ codeExecution: {} }] }),
     },
-    QUICK
+    QUICK,
+    ANSWER_WAIT_MS
   )
 
   const reader = response.body!.getReader()
@@ -128,7 +146,18 @@ export const streamChat = async ({
       let sent = false
 
       while (!sent) {
-        const { value, done } = await reader.read()
+        // a stream that goes quiet would otherwise leave the question waiting for minutes
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const { value, done } = await Promise.race([
+          reader.read(),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => {
+              // first the error: cancelling ends the pending read, which would otherwise win
+              reject(new GeminiError(TIMEOUT_STATUS, 'Gemini stopped answering'))
+              reader.cancel().catch(() => {})
+            }, ANSWER_WAIT_MS)
+          }),
+        ]).finally(() => clearTimeout(timer))
         buffer += done ? '\n' : decoder.decode(value, { stream: true })
 
         const lines = buffer.split('\n')

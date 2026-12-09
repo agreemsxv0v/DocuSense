@@ -1,6 +1,6 @@
 import { db } from '@/db'
 import { askAboutFiles } from '@/lib/ask'
-import { GeminiError } from '@/lib/gemini'
+import { GeminiError, TIMEOUT_STATUS } from '@/lib/gemini'
 import { isAiConfigured } from '@/lib/indexing'
 import { withDuration } from '@/lib/retrieval'
 import { SendMessageValidator } from '@/lib/validators/SendMessageValidators'
@@ -117,10 +117,13 @@ export const POST = async (req: NextRequest) => {
           .deleteMany({ where: { id: question.id } })
           .catch((e) => console.error('Could not remove the question', e))
         const isRateLimit = error instanceof GeminiError && error.status === 429
+        const isTimeout = error instanceof GeminiError && error.status === TIMEOUT_STATUS
         send({
           error: isRateLimit
             ? 'The free Gemini limit was reached. Wait a minute and try again.'
-            : 'Could not get an answer. Check the server log for details.',
+            : isTimeout
+              ? 'Gemini did not answer in time. Please ask again.'
+              : 'Could not get an answer. Check the server log for details.',
         })
       }
       controller.close()
