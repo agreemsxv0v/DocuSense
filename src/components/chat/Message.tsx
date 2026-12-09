@@ -10,6 +10,8 @@ import SourceNote, { splitSource } from "./SourceNote"
 import MethodNote from "./MethodNote"
 import QuoteNote from "./QuoteNote"
 import { splitQuotes } from "@/lib/quotes"
+import { splitExports } from "@/lib/export"
+import ExportButton from "./ExportButton"
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { format } from "date-fns"
@@ -34,6 +36,9 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
 
     // the words the answer relies on are shown apart from the answer
     const quoted = answer ? splitQuotes(answer.text) : undefined
+
+    // files the user asked for are shown as download buttons
+    const exported = quoted ? splitExports(quoted.text) : undefined
 
     return (
         <div className={cn('flex items-end', {
@@ -95,11 +100,12 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                                 'text-blue-950 dark:text-blue-50 [&_p]:whitespace-pre-line': message.isUserMessage,
                             })}
                         >
-                            {quoted ? quoted.text : message.text}
+                            {exported ? exported.text : message.text}
                         </ReactMarkdown>
                     ) : (
                         message.text
                     )}
+                    {exported?.files.map((file, i) => <ExportButton key={i} file={file} isMultiFile={isMultiFile} />)}
                     {quoted ? <QuoteNote quotes={quoted.quotes} isMultiFile={isMultiFile} /> : null}
                     {answer?.source ? <SourceNote {...answer.source} isMultiFile={isMultiFile} /> : null}
                     {answer && message.retrieval ? (

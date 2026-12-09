@@ -12,7 +12,7 @@ vi.mock('./pinecone', () => ({
   getIndex: async () => ({ fetch: m.fetch, upsert: m.upsert }),
 }))
 
-import { indexDocuments, indexingPlan } from './indexing'
+import { getContext, indexDocuments, indexingPlan } from './indexing'
 
 // about 30 chunks of roughly 2000 characters, so two batches of 20
 const documents = [new Document({ pageContent: ('lorem ipsum dolor sit amet. ').repeat(2300) })]
@@ -91,5 +91,19 @@ describe('indexingPlan', () => {
     vi.stubEnv('PINECONE_API_KEY', '')
     expect(indexingPlan(text(700_000), 'manual.txt')).toBe('none')
     expect(indexingPlan(text(100_000), 'report.txt')).toBe('none')
+  })
+})
+
+describe('getContext with a scanned file', () => {
+  it('uses the saved text without downloading, and notes it came from a scan', async () => {
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    const file = { id: 'f1', name: 'scan.pdf', url: 'http://x', extractedText: 'Total 10\f\fPhone 555' }
+    const { text } = await getContext([file], 'what is the phone number', () => {})
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(text).toContain('scanned images')
+    expect(text).toContain('[Page 1]\nTotal 10')
+    expect(text).toContain('[Page 3]\nPhone 555')
   })
 })

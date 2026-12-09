@@ -7,6 +7,8 @@ const m = vi.hoisted(() => ({
   indexDocuments: vi.fn(),
   indexingPlan: vi.fn(),
   deleteChunks: vi.fn(),
+  countPdfPages: vi.fn(),
+  transcribePdf: vi.fn(),
   findFirst: vi.fn(),
   findUnique: vi.fn(),
   create: vi.fn(),
@@ -35,6 +37,10 @@ vi.mock('@/lib/indexing', () => ({
   indexDocuments: m.indexDocuments,
   indexingPlan: m.indexingPlan,
 }))
+vi.mock('@/lib/ocr', async () => {
+  const real = await vi.importActual<typeof import('@/lib/ocr')>('@/lib/ocr')
+  return { ...real, countPdfPages: m.countPdfPages, transcribePdf: m.transcribePdf }
+})
 vi.mock('@/lib/cleanup', () => ({ deleteChunks: m.deleteChunks }))
 
 import { middleware, onUploadComplete, proMiddleware } from './core'
@@ -165,5 +171,56 @@ describe('onUploadComplete', () => {
 
     expect(m.create).not.toHaveBeenCalled()
     expect(m.loadDocuments).not.toHaveBeenCalled()
+  })
+
+  describe('scanned PDFs', () => {
+    const scan = { key: 'k2', name: 'scan.pdf', ufsUrl: 'http://storage/k2' }
+    const blank = [{ pageContent: '' }]
+
+    beforeEach(() => {
+      vi.stubEnv('GEMINI_API_KEY', 'key')
+      m.indexingPlan.mockReturnValue('none')
+    })
+
+    it('reads a scan and saves the text with the file', async () => {
+      m.loadDocuments.mockResolvedValue(blank)
+      m.countPdfPages.mockResolvedValue(3)
+      m.transcribePdf.mockResolvedValue(['a', '', 'c'])
+      await run(scan)
+
+      expect(m.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { uploadStatus: 'SUCCESS', extractedText: 'a\f\fc' } })
+      )
+    })
+
+    it('checks the page limit before reading a scan', async () => {
+      m.loadDocuments.mockResolvedValue(blank)
+      m.countPdfPages.mockResolvedValue(26)
+      await run(scan)
+
+      expect(m.transcribePdf).not.toHaveBeenCalled()
+      expect(statuses()).toEqual(['status:FAILED'])
+    })
+
+    it('fails clearly with no key', async () => {
+      vi.stubEnv('GEMINI_API_KEY', '')
+      m.loadDocuments.mockResolvedValue(blank)
+      m.countPdfPages.mockResolvedValue(2)
+      await run(scan)
+
+      expect(m.transcribePdf).not.toHaveBeenCalled()
+      expect(m.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ uploadStatus: 'FAILED' }) })
+      )
+    })
+
+    it('does not read a PDF that has text', async () => {
+      m.loadDocuments.mockResolvedValue([{ pageContent: 'x' }, { pageContent: 'y' }])
+      m.countPdfPages.mockResolvedValue(2)
+      await run(scan)
+
+      expect(m.transcribePdf).not.toHaveBeenCalled()
+      expect(statuses()).toEqual(['status:SUCCESS'])
+    })
   })
 })

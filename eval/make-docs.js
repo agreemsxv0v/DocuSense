@@ -180,19 +180,28 @@ const makePdf = (pages /* array of arrays of lines, or null for a drawing only *
   add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
   const kids = []
   for (const lines of pages) {
-    const stream = lines === null
-      ? '0.8 g 100 600 200 100 re f'
-      : 'BT /F1 9 Tf 12 TL 50 742 Td ' + lines.map((l) => `(${esc(l)}) Tj T*`).join(' ') + ' ET'
+    // a page can also be a scanned picture: { jpeg: Buffer, width, height }
+    const picture = lines && lines.jpeg ? lines : null
+    const imageId = picture
+      ? add(`<< /Type /XObject /Subtype /Image /Width ${picture.width} /Height ${picture.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${picture.jpeg.length} >>\nstream\n${picture.jpeg.toString('latin1')}\nendstream`)
+      : 0
+    const stream = picture
+      ? 'q 595 0 0 842 0 0 cm /Im1 Do Q'
+      : lines === null
+        ? '0.8 g 100 600 200 100 re f'
+        : 'BT /F1 9 Tf 12 TL 50 742 Td ' + lines.map((l) => `(${esc(l)}) Tj T*`).join(' ') + ' ET'
     const contentId = objs.length + 2
-    const pageId = add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contentId} 0 R >>`)
+    const resources = picture ? `<< /XObject << /Im1 ${imageId} 0 R >> >>` : '<< /Font << /F1 3 0 R >> >>'
+    const box = picture ? '[0 0 595 842]' : '[0 0 612 792]'
+    const pageId = add(`<< /Type /Page /Parent 2 0 R /MediaBox ${box} /Resources ${resources} /Contents ${contentId} 0 R >>`)
     kids.push(pageId)
-    add(`<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`)
+    add(`<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`)
   }
   objs[1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(' ')}] /Count ${kids.length} >>`
   let out = '%PDF-1.4\n'
   const offsets = []
-  objs.forEach((body, i) => { offsets.push(Buffer.byteLength(out)); out += `${i + 1} 0 obj\n${body}\nendobj\n` })
-  const xref = Buffer.byteLength(out)
+  objs.forEach((body, i) => { offsets.push(Buffer.byteLength(out, 'latin1')); out += `${i + 1} 0 obj\n${body}\nendobj\n` })
+  const xref = Buffer.byteLength(out, 'latin1')
   out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')
   out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
   return Buffer.from(out, 'latin1')
@@ -226,7 +235,12 @@ write('12-too-many-pages-30p.pdf', makePdf(pdfPages({ seed: 1212, count: 30, nee
 
 // ============ 13 PDF with no text, 14 broken PDF, 15 unsupported type ============
 write('13-no-text.pdf', makePdf([null]))
-write('14-broken.pdf', 'This is not really a PDF file. It only has the right name.\n')
+// ============ 16 scanned PDF: three photographed pages, with no text inside ============
+{
+  const scans = [1, 2, 3].map((n) => ({ jpeg: fs.readFileSync(path.join(__dirname, 'fixtures', `scan-page-${n}.jpg`)), width: 1000, height: 1414 }))
+  write('16-scanned-invoice.pdf', makePdf(scans))
+}
+write('14-broken.pdf','This is not really a PDF file. It only has the right name.\n')
 write('15-unsupported.json', JSON.stringify({ note: 'JSON files are not supported' }) + '\n')
 
 // ============ 05 CSV of orders ============
