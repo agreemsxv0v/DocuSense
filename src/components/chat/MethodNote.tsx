@@ -1,8 +1,9 @@
-import { BookOpen, ScanSearch } from 'lucide-react'
+import { BookOpen, ScanSearch, Timer } from 'lucide-react'
+import { formatDuration, parseRetrieval } from '@/lib/retrieval'
 
 /** Says whether the answer read everything or searched for parts (RAG). */
 const MethodNote = ({ retrieval, isMultiFile }: { retrieval: string; isMultiFile?: boolean }) => {
-    const parts = Number(retrieval.split(':')[1] ?? 0)
+    const { parts, ms } = parseRetrieval(retrieval)
     const Icon = parts ? ScanSearch : BookOpen
 
     return (
@@ -13,6 +14,12 @@ const MethodNote = ({ retrieval, isMultiFile }: { retrieval: string; isMultiFile
                 : isMultiFile
                   ? 'Read all of the files'
                   : 'Read the whole document'}
+            {ms !== null && (
+                <span className='ml-1 flex items-center gap-1'>
+                    <Timer className='h-3.5 w-3.5 shrink-0' />
+                    Answered in {formatDuration(ms)}
+                </span>
+            )}
         </p>
     )
 }

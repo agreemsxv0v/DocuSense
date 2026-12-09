@@ -3,14 +3,14 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { trpc } from "../_trpc/client"
 import { Loader2 } from "lucide-react"
 import { Suspense } from "react"
+import { afterSignIn } from "@/lib/redirect"
 
 const AuthCallback = () => {
     const router = useRouter()
 
     const searchParams = useSearchParams()
     const origin = searchParams.get('origin')
-    // anyone can write the link, so only pages under the dashboard are followed
-    const next = origin && /^dashboard(\/[\w-]+)*$/.test(origin) ? `/${origin}` : '/dashboard'
+    const next = afterSignIn(origin)
 
     const { isError } = trpc.authCallback.useQuery(
         undefined,

@@ -13,38 +13,13 @@ import {
 import { PLANS } from '@/config/stripe'
 import { absoluteUrl } from "@/lib/utils";
 import { deleteStoredCopies } from "@/lib/cleanup";
+import { failStuckFiles } from "@/lib/stuck-files";
 import { MAX_CHAT_FILES, MIN_CHAT_FILES } from "@/config/chat";
 
 type NameFilter = {
   contains: string;
   mode: 'insensitive';
 };
-
-// the server stops after 5 minutes, so a file with no progress for this long has stopped
-const STUCK_AFTER_MS = 10 * 60 * 1000
-
-const failStuckFiles = (userId: string) => {
-  const stuck = {
-    userId,
-    uploadStatus: 'PROCESSING' as const,
-    updatedAt: { lt: new Date(Date.now() - STUCK_AFTER_MS) },
-  }
-
-  return db.$transaction([
-    // it was read fine, and chat finishes the indexing on the first question
-    db.file.updateMany({
-      where: { ...stuck, processingStage: 'INDEXING' },
-      data: { uploadStatus: 'SUCCESS' },
-    }),
-    db.file.updateMany({
-      where: stuck,
-      data: {
-        uploadStatus: 'FAILED',
-        failureReason: 'Processing stopped. Delete it and upload it again.',
-      },
-    }),
-  ])
-}
 
 export const appRouter = router({
   // who is signed in, for showing their picture in the chat

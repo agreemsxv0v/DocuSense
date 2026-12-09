@@ -1,0 +1,59 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Document } from 'langchain/document'
+
+const m = vi.hoisted(() => ({
+  embed: vi.fn(),
+  fetch: vi.fn(),
+  upsert: vi.fn(),
+}))
+
+vi.mock('./gemini', () => ({ EMBEDDING_BATCH: 20, embed: m.embed }))
+vi.mock('./pinecone', () => ({
+  getIndex: async () => ({ fetch: m.fetch, upsert: m.upsert }),
+}))
+
+import { indexDocuments } from './indexing'
+
+// about 30 chunks of roughly 2000 characters, so two batches of 20
+const documents = [new Document({ pageContent: ('lorem ipsum dolor sit amet. ').repeat(2300) })]
+
+describe('indexDocuments', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    m.embed.mockImplementation(async (texts: string[]) => texts.map(() => [1, 0]))
+    m.fetch.mockResolvedValue({ records: {} })
+  })
+
+  it('reports progress after every batch it embeds', async () => {
+    const onBatch = vi.fn()
+    const { texts } = await indexDocuments('f1', documents, false, onBatch)
+
+    expect(texts.length).toBeGreaterThan(20)
+    expect(onBatch).toHaveBeenCalledTimes(Math.ceil(texts.length / 20))
+    expect(m.embed).toHaveBeenCalledTimes(onBatch.mock.calls.length)
+  })
+
+  it('does not report batches that an earlier try already saved', async () => {
+    m.fetch.mockImplementation(async ({ ids }: { ids: string[] }) => ({
+      records: Object.fromEntries(ids.map((id) => [id, { values: [1, 0] }])),
+    }))
+    const onBatch = vi.fn()
+    await indexDocuments('f1', documents, false, onBatch)
+
+    expect(m.embed).not.toHaveBeenCalled()
+    expect(onBatch).not.toHaveBeenCalled()
+  })
+
+  it('stops, and keeps what is saved, when embedding fails', async () => {
+    m.embed.mockResolvedValueOnce([...Array(20)].map(() => [1, 0])).mockRejectedValueOnce(new Error('429'))
+    const onBatch = vi.fn()
+
+    await expect(indexDocuments('f1', documents, false, onBatch)).rejects.toThrow('429')
+    expect(m.upsert).toHaveBeenCalledTimes(1)
+    expect(onBatch).toHaveBeenCalledTimes(1)
+  })
+
+  it('works without a progress callback', async () => {
+    await expect(indexDocuments('f1', documents)).resolves.toBeDefined()
+  })
+})

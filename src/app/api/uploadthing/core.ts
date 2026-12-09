@@ -17,7 +17,7 @@ import {
 
 const f = createUploadthing()
 
-const middleware = async ({ files }: { files: readonly { name: string }[] }) => {
+export const middleware = async ({ files }: { files: readonly { name: string }[] }) => {
   if (files.some((file) => !getExtension(file.name))) {
     throw new UploadThingError('Only PDF, DOCX, TXT, CSV and XLSX files are supported.')
   }
@@ -29,7 +29,7 @@ const middleware = async ({ files }: { files: readonly { name: string }[] }) => 
 }
 
 // the page picks the route, so the server has to check it
-const proMiddleware = async (options: Parameters<typeof middleware>[0]) => {
+export const proMiddleware = async (options: Parameters<typeof middleware>[0]) => {
   const metadata = await middleware(options)
   if (!metadata.subscriptionPlan.isSubscribed) {
     throw new UploadThingError('Files this large need the Pro plan.')
