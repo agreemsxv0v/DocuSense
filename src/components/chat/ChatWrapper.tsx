@@ -64,7 +64,11 @@ const ChatPanel = ({
                             steps={PROCESSING_STEPS}
                             current={data.stage === "INDEXING" ? 2 : 1}
                         />
-                        <p className="text-zinc-500 dark:text-zinc-400 text-sm">You can type your question now.</p>
+                        <p className="text-zinc-500 dark:text-zinc-400 text-sm">
+                            {data.stage === "OCR"
+                                ? "This looks like a scan, so reading it takes longer. A minute or two for a few pages."
+                                : "You can type your question now."}
+                        </p>
                     </div>
                 </div>
 

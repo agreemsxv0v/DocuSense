@@ -3,6 +3,8 @@
 const API = 'https://generativelanguage.googleapis.com/v1beta/models'
 
 const CHAT_MODEL = process.env.GEMINI_CHAT_MODEL || 'gemini-flash-lite-latest'
+// reads the pages of scanned PDFs; the small model does it well, a larger one costs minutes
+export const OCR_MODEL = process.env.GEMINI_OCR_MODEL || 'gemini-flash-lite-latest'
 const EMBEDDING_MODEL = process.env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-001'
 
 export const EMBEDDING_DIMENSIONS = 768
@@ -75,6 +77,14 @@ export const embed = async (
   }
 
   return vectors
+}
+
+/** One answer, not streamed, for work such as reading a scanned file. */
+export const generateText = async (model: string, body: unknown) => {
+  const response = await request(`${model}:generateContent`, body, PATIENT)
+  const data = await response.json()
+  const parts: { text?: string }[] = data.candidates?.[0]?.content?.parts ?? []
+  return parts.map((part) => part.text ?? '').join('')
 }
 
 export type ChatTurn = { role: 'user' | 'model'; text: string }

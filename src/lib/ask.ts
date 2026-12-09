@@ -9,7 +9,7 @@ import { needsCalculation } from './question'
 import { splitQuotes, verifyQuotes } from './quotes'
 import type { ChatStep } from '@/types/chat'
 
-type StoredFile = { id: string; name: string; url: string }
+type StoredFile = { id: string; name: string; url: string; extractedText?: string | null }
 type Message = { text: string; isUserMessage: boolean }
 
 export const askAboutFiles = async ({
