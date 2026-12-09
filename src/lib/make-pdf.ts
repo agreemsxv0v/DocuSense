@@ -20,6 +20,11 @@ type Block =
   | { type: 'rule' }
 
 const REPLACEMENTS: Record<string, string> = {
+  // look-alikes of letters and signs that the standard font does have
+  'μ': 'µ', '≈': '~', '‑': '-', '‒': '-', '′': "'", '″': '"', '⁄': '/', '∕': '/',
+  'α': 'alpha', 'β': 'beta', 'γ': 'gamma', 'δ': 'delta', 'Δ': 'Delta', 'Ω': 'ohm',
+  '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9',
+  '⁰': '0', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '℃': '°C', '℉': '°F',
   '→': '->', '←': '<-', '≥': '>=', '≤': '<=', '≠': '!=', '−': '-', '×': 'x', '…': '...',
   ' ': ' ', ' ': ' ', ' ': ' ', '✓': 'yes', '✔': 'yes', '✗': 'no', '✘': 'no',
 }
@@ -33,7 +38,7 @@ const inline = (text: string) =>
     .replace(/<br\s*\/?>/gi, ' ')
 
 /** Text the standard font can draw: other characters become "?". */
-const drawable = (text: string, font: PDFFont) => {
+export const drawable = (text: string, font: PDFFont) => {
   const known = new Set(font.getCharacterSet())
   return Array.from(inline(text))
     .map((char) => {

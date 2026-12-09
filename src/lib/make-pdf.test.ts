@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
-import { makePdf, parseMarkdown, wrapText } from './make-pdf'
+import { drawable, makePdf, parseMarkdown, wrapText } from './make-pdf'
 
 describe('parseMarkdown', () => {
   it('reads headings, lists, tables and rules', () => {
@@ -45,5 +45,14 @@ describe('makePdf', () => {
   it('handles an empty body', async () => {
     const loaded = await PDFDocument.load(await makePdf({ title: 'Empty', markdown: '' }))
     expect(loaded.getPageCount()).toBe(1)
+  })
+})
+
+describe('drawable', () => {
+  it('keeps units readable instead of turning them into question marks', async () => {
+    const doc = await PDFDocument.create()
+    const font = await doc.embedFont(StandardFonts.Helvetica)
+    expect(drawable('B12 164 pg/mL, 5.3 μIU/mL, 25 °C, H₂O, 10²', font)).toBe('B12 164 pg/mL, 5.3 µIU/mL, 25 °C, H2O, 10²')
+    expect(drawable('नमस्ते', font)).toMatch(/^\?+$/)
   })
 })
