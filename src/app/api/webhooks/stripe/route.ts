@@ -24,54 +24,55 @@ export async function POST(request: Request) {
     )
   }
 
-  const session = event.data
-    .object as Stripe.Checkout.Session
-
-  if (!session?.metadata?.userId) {
-    return new Response(null, {
-      status: 200,
-    })
-  }
-
   if (event.type === 'checkout.session.completed') {
-    const subscription =
-      await stripe.subscriptions.retrieve(
-        session.subscription as string
-      )
+    const session = event.data.object as Stripe.Checkout.Session
+    const userId = session.metadata?.userId
 
-    await db.user.update({
-      where: {
-        id: session.metadata.userId,
-      },
-      data: {
-        stripeSubscriptionId: subscription.id,
-        stripeCustomerId: subscription.customer as string,
-        stripePriceId: subscription.items.data[0]?.price.id,
-        stripeCurrentPeriodEnd: new Date(
-          subscription.current_period_end * 1000
-        ),
-      },
-    })
+    if (userId) {
+      const subscription =
+        await stripe.subscriptions.retrieve(
+          session.subscription as string
+        )
+
+      await db.user.update({
+        where: {
+          id: userId,
+        },
+        data: {
+          stripeSubscriptionId: subscription.id,
+          stripeCustomerId: subscription.customer as string,
+          stripePriceId: subscription.items.data[0]?.price.id,
+          stripeCurrentPeriodEnd: new Date(
+            subscription.current_period_end * 1000
+          ),
+        },
+      })
+    }
   }
 
+  // renewals: the invoice has no userId, so the user is found by subscription
   if (event.type === 'invoice.payment_succeeded') {
-    // Retrieve the subscription details from Stripe.
-    const subscription =
-      await stripe.subscriptions.retrieve(
-        session.subscription as string
-      )
+    const invoice = event.data.object as Stripe.Invoice
 
-    await db.user.update({
-      where: {
-        stripeSubscriptionId: subscription.id,
-      },
-      data: {
-        stripePriceId: subscription.items.data[0]?.price.id,
-        stripeCurrentPeriodEnd: new Date(
-          subscription.current_period_end * 1000
-        ),
-      },
-    })
+    if (invoice.subscription) {
+      const subscription =
+        await stripe.subscriptions.retrieve(
+          invoice.subscription as string
+        )
+
+      // matches nobody for the first invoice if it arrives before checkout completes
+      await db.user.updateMany({
+        where: {
+          stripeSubscriptionId: subscription.id,
+        },
+        data: {
+          stripePriceId: subscription.items.data[0]?.price.id,
+          stripeCurrentPeriodEnd: new Date(
+            subscription.current_period_end * 1000
+          ),
+        },
+      })
+    }
   }
 
   return new Response(null, { status: 200 })

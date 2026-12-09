@@ -67,7 +67,8 @@ const chunkId = (fileId: string, i: number) => `${fileId}-${i}`
 export const indexDocuments = async (
   fileId: string,
   documents: Document[],
-  isUrgent = false
+  isUrgent = false,
+  onBatch?: () => Promise<unknown>
 ) => {
   const texts = await toChunks(documents)
   const index = await getIndex()
@@ -94,6 +95,7 @@ export const indexDocuments = async (
       })),
     })
     vectors.push(...embedded)
+    await onBatch?.()
   }
 
   return { texts, vectors }

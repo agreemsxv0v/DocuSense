@@ -65,14 +65,19 @@ export const POST = async (req: NextRequest) => {
     })
   ).reverse()
 
-  await db.message.create({
+  const question = await db.message.create({
     data: { text: message, isUserMessage: true, userId, ...conversation },
   })
 
   // The reply is one JSON event per line, so the page can show each step
   const encoder = new TextEncoder()
 
+  let hasLeft = false
+
   const events = new ReadableStream<Uint8Array>({
+    cancel() {
+      hasLeft = true
+    },
     async start(controller) {
       const send = (event: ChatEvent) =>
         controller.enqueue(encoder.encode(JSON.stringify(event) + '\n'))
@@ -107,13 +112,23 @@ export const POST = async (req: NextRequest) => {
 
         const reader = stream.getReader()
         const decoder = new TextDecoder()
+        let hasAnswer = false
         for (;;) {
           const { value, done } = await reader.read()
           if (done) break
+          hasAnswer = true
           send({ text: decoder.decode(value, { stream: true }) })
         }
+        // for example when Gemini blocks the reply
+        if (!hasAnswer) throw new Error('Gemini returned no text')
       } catch (error) {
         console.error('Chat failed', error)
+        // closing the page is not a failure: the question stays in the chat
+        if (hasLeft) return
+        // the page puts it back in the input box, so sending again won't repeat it
+        await db.message
+          .deleteMany({ where: { id: question.id } })
+          .catch((e) => console.error('Could not remove the question', e))
         const isRateLimit = error instanceof GeminiError && error.status === 429
         send({
           error: isRateLimit

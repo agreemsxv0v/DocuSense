@@ -14,7 +14,7 @@ const UpgradeButton = () => {
             window.location.href = url ?? "/dashboard/billing"
         },
         onError: () => {
-            toast({ title: 'Payments are not available yet', description: 'The Pro plan cannot be bought at the moment.', variant: 'destructive' })
+            toast({ title: 'Could not open billing', description: 'Please try again later.', variant: 'destructive' })
         },
     })
 

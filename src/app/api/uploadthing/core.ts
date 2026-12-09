@@ -28,6 +28,15 @@ const middleware = async ({ files }: { files: readonly { name: string }[] }) => 
   return { subscriptionPlan, userId: user.id}
 }
 
+// the page picks the route, so the server has to check it
+const proMiddleware = async (options: Parameters<typeof middleware>[0]) => {
+  const metadata = await middleware(options)
+  if (!metadata.subscriptionPlan.isSubscribed) {
+    throw new UploadThingError('Files this large need the Pro plan.')
+  }
+  return metadata
+}
+
 const onUploadComplete = async ({
   metadata,
   file,
@@ -95,7 +104,14 @@ const onUploadComplete = async ({
             data: { processingStage: 'INDEXING' },
             where: { id: createdFile.id },
           })
-          await indexDocuments(createdFile.id, docs).catch((error) =>
+          // each batch moves updatedAt, which shows the work is still going
+          const keepAlive = () =>
+            db.file.updateMany({
+              where: { id: createdFile.id },
+              data: { processingStage: 'INDEXING' },
+            })
+
+          await indexDocuments(createdFile.id, docs, false, keepAlive).catch((error) =>
             console.error('Indexing failed for', createdFile.name, error)
           )
 
@@ -150,7 +166,7 @@ export const ourFileRouter = {
     .onUploadComplete(onUploadComplete),
   
   proPlanUploader: f({ blob: { maxFileSize: '16MB' } }, { awaitServerData: false })
-    .middleware(middleware)
+    .middleware(proMiddleware)
     .onUploadComplete(onUploadComplete),
 } satisfies FileRouter
  

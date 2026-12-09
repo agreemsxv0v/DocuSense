@@ -168,7 +168,8 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
             await utils.getFileMessages.cancel()
 
             // step 2
-            const previousMessages = utils.getFileMessages.getInfiniteData()
+            // temporary until saved; crypto.randomUUID is missing on plain http (phone testing)
+            const questionId = `question-${Date.now()}`
 
             // step 3
             utils.getFileMessages.setInfiniteData(
@@ -176,8 +177,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                 (old) => {
                     const question = {
                         createdAt: new Date().toISOString(),
-                        // temporary until saved; crypto.randomUUID is missing on plain http (phone testing)
-                        id: `question-${Date.now()}`,
+                        id: questionId,
                         text: message,
                         isUserMessage: true,
                         retrieval: null,
@@ -205,12 +205,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
 
             setSteps([])
             setIsLoading(true)
-            return {
-                previousMessages:
-                    previousMessages?.pages.flatMap(
-                        (page) => page.messages
-                    ) ?? [],
-            }
+            return { questionId }
         },
         onError: (error, __, context) => {
             toast({
@@ -218,10 +213,20 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                 description: (error as Error).message.slice(0, 200),
                 variant: 'destructive',
             })
-            setMessage(backupMessage.current)
-            utils.getFileMessages.setData(
-                target,
-                { messages: context?.previousMessages ?? [] }
+            // anything typed while waiting is kept
+            setMessage((typed) => typed || backupMessage.current)
+            utils.getFileMessages.setInfiniteData(
+                { ...target, limit: INFINITE_QUERY_LIMIT },
+                (old) =>
+                    old && {
+                        ...old,
+                        pages: old.pages.map((page) => ({
+                            ...page,
+                            messages: page.messages.filter(
+                                ({ id }) => id !== context?.questionId && id !== 'ai-response'
+                            ),
+                        })),
+                    }
             )
         },
         onSettled: async () => {
