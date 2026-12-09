@@ -9,6 +9,8 @@ const AuthCallback = () => {
 
     const searchParams = useSearchParams()
     const origin = searchParams.get('origin')
+    // anyone can write the link, so only pages under the dashboard are followed
+    const next = origin && /^dashboard(\/[\w-]+)*$/.test(origin) ? `/${origin}` : '/dashboard'
 
     const { isError } = trpc.authCallback.useQuery(
         undefined,
@@ -16,7 +18,7 @@ const AuthCallback = () => {
             onSuccess: ({ success }) => {
                 if (success) {
                     //user is synced to db
-                    router.push(origin ? `/${origin}` : '/dashboard')
+                    router.push(next)
                 }
             },
             onError: (err) => {

@@ -23,7 +23,7 @@ const Search = ({ search }: { search?: string }) => {
         if (!query) {
             router.push(`/dashboard`)
         } else {
-            router.push(`/dashboard?search=${query}`)
+            router.push(`/dashboard?search=${encodeURIComponent(query)}`)
         }
     }, [query])
 

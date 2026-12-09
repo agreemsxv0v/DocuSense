@@ -42,9 +42,7 @@ export async function getUserSubscriptionPlan() {
       dbUser.stripeCurrentPeriodEnd.getTime() + 86_400_000 > Date.now()
   )
 
-  const plan = isSubscribed
-    ? PLANS.find((plan) => plan.price.priceIds.test === dbUser.stripePriceId)
-    : null
+  const plan = PLANS.find((p) => p.name === (isSubscribed ? 'Pro' : 'Free'))!
 
   let isCanceled = false
   if (isSubscribed && dbUser.stripeSubscriptionId) {

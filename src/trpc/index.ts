@@ -20,21 +20,31 @@ type NameFilter = {
   mode: 'insensitive';
 };
 
-// the server stops after 5 minutes, so a file still processing long after that never will finish
+// the server stops after 5 minutes, so a file with no progress for this long has stopped
 const STUCK_AFTER_MS = 10 * 60 * 1000
 
-const failStuckFiles = (userId: string) =>
-  db.file.updateMany({
-    where: {
-      userId,
-      uploadStatus: 'PROCESSING',
-      createdAt: { lt: new Date(Date.now() - STUCK_AFTER_MS) },
-    },
-    data: {
-      uploadStatus: 'FAILED',
-      failureReason: 'Processing stopped. Delete it and upload it again.',
-    },
-  })
+const failStuckFiles = (userId: string) => {
+  const stuck = {
+    userId,
+    uploadStatus: 'PROCESSING' as const,
+    updatedAt: { lt: new Date(Date.now() - STUCK_AFTER_MS) },
+  }
+
+  return db.$transaction([
+    // it was read fine, and chat finishes the indexing on the first question
+    db.file.updateMany({
+      where: { ...stuck, processingStage: 'INDEXING' },
+      data: { uploadStatus: 'SUCCESS' },
+    }),
+    db.file.updateMany({
+      where: stuck,
+      data: {
+        uploadStatus: 'FAILED',
+        failureReason: 'Processing stopped. Delete it and upload it again.',
+      },
+    }),
+  ])
+}
 
 export const appRouter = router({
   // who is signed in, for showing their picture in the chat
