@@ -9,6 +9,14 @@ import { PLANS } from '@/config/stripe'
 import { getExtension } from '@/lib/documents'
 import { deleteChunks } from '@/lib/cleanup'
 import {
+  countPdfPages,
+  documentsFromPages,
+  looksScanned,
+  PAGE_BREAK,
+  ScanError,
+  transcribePdf,
+} from '@/lib/ocr'
+import {
   indexDocuments,
   indexingPlan,
   loadDocuments,
@@ -84,15 +92,39 @@ export const onUploadComplete = async ({
         const plan = PLANS.find((p) => p.name === (isSubscribed ? 'Pro' : 'Free'))!
 
         // PDFs are limited by page count, other files by amount of text
-        const docs = await loadDocuments(blob, file.name)
+        let docs = await loadDocuments(blob, file.name)
+        let extractedText: string | undefined
         const length = docs[0]?.pageContent.length ?? 0
         let problem = ''
-        if (extension === 'pdf' && docs.length > plan.pagesPerPdf) {
-          problem = `It has ${docs.length} pages. Your plan allows ${plan.pagesPerPdf} per PDF.`
+
+        let pageCount = docs.length
+        if (extension === 'pdf') {
+          pageCount = await countPdfPages(blob).catch(() => docs.length)
+        }
+
+        if (extension === 'pdf' && pageCount > plan.pagesPerPdf) {
+          problem = `It has ${pageCount} pages. Your plan allows ${plan.pagesPerPdf} per PDF.`
         } else if (extension !== 'pdf' && length > plan.charsPerFile) {
           problem = `It has ${length.toLocaleString('en-US')} characters. Your plan allows ${plan.charsPerFile.toLocaleString('en-US')}.`
-        } else if (!docs.some((doc) => doc.pageContent.trim())) {
-          problem = 'No text was found. Scanned pages and pictures cannot be read.'
+        } else if (
+          extension === 'pdf' &&
+          looksScanned(docs.filter((doc) => doc.pageContent.trim()).length, pageCount)
+        ) {
+          if (!process.env.GEMINI_API_KEY) {
+            problem = 'No text was found. This looks like a scan, which cannot be read right now.'
+          } else {
+            await db.file.update({
+              data: { processingStage: 'OCR' },
+              where: { id: createdFile.id },
+            })
+            const pages = await transcribePdf(blob, pageCount)
+            docs = documentsFromPages(pages)
+            extractedText = pages.join(PAGE_BREAK)
+          }
+        }
+
+        if (!problem && !docs.some((doc) => doc.pageContent.trim())) {
+          problem = 'No text could be read. The pages may be blank or too unclear.'
         }
 
         if (problem) {
@@ -127,7 +159,7 @@ export const onUploadComplete = async ({
         }
 
         await db.file.update({
-          data: { uploadStatus: 'SUCCESS' },
+          data: { uploadStatus: 'SUCCESS', ...(extractedText ? { extractedText } : {}) },
           where: { id: createdFile.id },
         })
 
@@ -144,10 +176,16 @@ export const onUploadComplete = async ({
         }
       } catch (error) {
         console.log('File processing failed', error)
+        const busy = /\b429\b/.test(String((error as Error)?.message))
         await db.file.update({
           data: {
             uploadStatus: 'FAILED',
-            failureReason: 'It could not be read. It may be damaged or password-protected.',
+            failureReason:
+              error instanceof ScanError
+                ? error.message
+                : busy
+                  ? 'The reader is busy right now. Please try again in a few minutes.'
+                  : 'It could not be read. It may be damaged or password-protected.',
           },
           where: { id: createdFile.id },
         })

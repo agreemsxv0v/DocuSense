@@ -16,6 +16,20 @@ import { deleteStoredCopies } from "@/lib/cleanup";
 import { failStuckFiles } from "@/lib/stuck-files";
 import { MAX_CHAT_FILES, MIN_CHAT_FILES } from "@/config/chat";
 
+// everything but the scanned text, which is large and only the server needs
+const FILE_FIELDS = {
+  id: true,
+  name: true,
+  uploadStatus: true,
+  processingStage: true,
+  failureReason: true,
+  url: true,
+  key: true,
+  createdAt: true,
+  updatedAt: true,
+  userId: true,
+} as const
+
 type NameFilter = {
   contains: string;
   mode: 'insensitive';
@@ -92,7 +106,7 @@ export const appRouter = router({
 
     return await db.file.findMany({
       where: whereCondition,
-      include: { _count: { select: { messages: true, chats: true } } },
+      select: { ...FILE_FIELDS, _count: { select: { messages: true, chats: true } } },
     });
   }),
 
@@ -274,6 +288,7 @@ export const appRouter = router({
           key: input.key,
           userId,
         },
+        select: FILE_FIELDS,
       })
       if (!file) throw new TRPCError({ code: 'NOT_FOUND' })
       return file

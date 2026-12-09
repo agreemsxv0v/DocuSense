@@ -6,10 +6,14 @@ import { RecursiveCharacterTextSplitter } from 'langchain/text_splitter'
 
 import { extractText, getExtension } from './documents'
 import { embed, EMBEDDING_BATCH } from './gemini'
+import { documentsFromExtractedText } from './ocr'
 import { getIndex } from './pinecone'
 import { needsWholeDocument } from './question'
 
 const TOP_K = 8
+
+const SCAN_NOTE =
+  'NOTE: this file was read from scanned images, so a word or number may be misread.'
 
 // Documents up to this size go to Gemini whole (roughly 200,000 tokens), which
 // covers every free plan file. Larger ones are searched, which needs them
@@ -149,10 +153,13 @@ const search = async (fileId: string, vector: number[], topK: number) => {
   return matches.map((match) => String(match.metadata?.text ?? ''))
 }
 
-type StoredFile = { id: string; name: string; url: string }
+type StoredFile = { id: string; name: string; url: string; extractedText?: string | null }
 type OnStep = (step: 'opening' | 'searching' | 'preparing') => void
 
 const downloadDocuments = async (file: StoredFile) => {
+  // a scanned file was read once on upload, so there is nothing to download
+  if (file.extractedText) return documentsFromExtractedText(file.extractedText)
+
   const response = await fetch(file.url)
   if (!response.ok) throw new Error(`Download failed (${response.status})`)
   const documents = await loadDocuments(await response.blob(), file.name)
@@ -217,7 +224,8 @@ export const getContext = async (
   )
 
   const heading = (file: StoredFile) =>
-    files.length > 1 ? `=== FILE: ${file.name} ===\n` : ''
+    (files.length > 1 ? `=== FILE: ${file.name} ===\n` : '') +
+    (file.extractedText ? `${SCAN_NOTE}\n` : '')
 
   const everything = () => ({
     isComplete: true,

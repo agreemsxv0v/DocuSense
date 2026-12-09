@@ -174,7 +174,7 @@ PDF, DOCX, TXT, CSV and XLSX. Old `.doc` and `.xls` files are not supported; sav
 | Free | 4 MB | 25 | 500,000 characters |
 | Pro | 16 MB | 100 | 2,000,000 characters |
 
-A file over the page or text limit is marked as failed, with the reason. Scanned PDFs that contain only pictures have no text to read. Spreadsheet views show the first 500 rows of each sheet. The limits are set in `src/config/stripe.ts`.
+A file over the page or text limit is marked as failed, with the reason. Scanned PDFs (pages that are pictures) are read by Gemini once, on upload, which takes longer; the text is saved with the file (`File.extractedText`, so run `npx prisma db push` when updating). Scans must be under 14 MB, and answers from them mention that figures are worth checking against the original. The reading model can be changed with `GEMINI_OCR_MODEL`. Spreadsheet views show the first 500 rows of each sheet. The limits are set in `src/config/stripe.ts`.
 
 ## How answers are produced
 

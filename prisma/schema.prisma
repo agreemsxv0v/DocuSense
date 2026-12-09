@@ -45,6 +45,8 @@ model File {
 
   url      String
   key      String
+  // what Gemini read from the pages of a scanned PDF, pages joined with a form feed
+  extractedText String? @db.Text
   messages Message[]
   // chats that cover this file together with others
   chats    Chat[]

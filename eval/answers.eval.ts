@@ -7,6 +7,7 @@ import { CASES, type Case } from './cases'
 import { askAboutFiles } from '@/lib/ask'
 import { GeminiError } from '@/lib/gemini'
 import { indexDocuments, indexingPlan, loadDocuments } from '@/lib/indexing'
+import { countPdfPages, documentsFromPages, looksScanned, PAGE_BREAK, transcribePdf } from '@/lib/ocr'
 import { splitQuotes } from '@/lib/quotes'
 
 vi.mock('@/lib/pinecone', async () => (await import('./memory-index')).memoryPinecone)
@@ -20,14 +21,31 @@ let server: Server
 let origin = ''
 const indexed = new Set<string>()
 
-const fileOf = (name: string) => ({ id: name, name, url: `${origin}/${encodeURIComponent(name)}` })
+// what reading a scanned file produced, saved with the file like the upload does
+const scanned = new Map<string, string>()
+
+const fileOf = (name: string) => ({
+  id: name,
+  name,
+  url: `${origin}/${encodeURIComponent(name)}`,
+  extractedText: scanned.get(name) ?? null,
+})
 
 // what the upload does after a file is read
 const prepare = async (name: string) => {
   if (indexed.has(name)) return
   indexed.add(name)
   const file = fileOf(name)
-  const docs = await loadDocuments(await (await fetch(file.url)).blob(), name)
+  const blob = await (await fetch(file.url)).blob()
+  let docs = await loadDocuments(blob, name)
+  if (name.endsWith('.pdf')) {
+    const pageCount = await countPdfPages(blob)
+    if (looksScanned(docs.filter((doc) => doc.pageContent.trim()).length, pageCount)) {
+      const pages = await transcribePdf(blob, pageCount)
+      scanned.set(name, pages.join(PAGE_BREAK))
+      docs = documentsFromPages(pages)
+    }
+  }
   if (indexingPlan(docs, name) !== 'none') await indexDocuments(file.id, docs)
 }
 
