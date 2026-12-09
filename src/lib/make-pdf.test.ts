@@ -56,3 +56,19 @@ describe('drawable', () => {
     expect(drawable('नमस्ते', font)).toMatch(/^\?+$/)
   })
 })
+
+describe('narrow space', () => {
+  it('wraps text into a width smaller than one letter without looping forever', async () => {
+    const doc = await PDFDocument.create()
+    const font = await doc.embedFont(StandardFonts.Helvetica)
+    const lines = wrapText('Hemoglobin 14.5', font, 12, 2)
+    expect(lines.join('').replace(/ /g, '')).toBe('Hemoglobin14.5')
+  })
+
+  it('makes a table with many columns and one very long cell', async () => {
+    const header = '| Test | Value | Unit | Low | High | Status | Note | Flag | Extra |'
+    const row = '| ALT | 20 | U/L | 0 | 45 | ok | ' + 'a very long note about this result '.repeat(8) + '| - | - |'
+    const bytes = await makePdf({ title: 'Lab', markdown: [header, '|---|---|---|---|---|---|---|---|---|', row, row].join('\n') })
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBeGreaterThanOrEqual(1)
+  }, 10_000)
+})

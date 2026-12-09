@@ -161,7 +161,13 @@ const WHOLE_BLOCK = /(\[\[(PDF|CSV):([^\]\n]*)\]\])([\s\S]*?)\[\[\/\2((?:\|[^\]|
 
 /** Notes in each finished file which of its names and numbers are not in the document. */
 export const verifyExports = (answer: string, source: string, question = '') =>
-  answer.replace(WHOLE_BLOCK, (_all, open: string, kind: string, title: string, body: string) => {
+  closeOpenBlock(answer).replace(WHOLE_BLOCK, (_all, open: string, kind: string, title: string, body: string) => {
     const missing = findUnverified(`${title}\n${body}`, source, question)
     return `${open}${body}[[/${kind}${missing.map((term) => `|${term}`).join('')}]]`
   })
+
+/** A file whose closing marker the model forgot gets one, so it still becomes a download. */
+export const closeOpenBlock = (answer: string) => {
+  const last = splitExports(answer).files.at(-1)
+  return last && !last.isComplete ? `${answer.trimEnd()}\n[[/${last.kind.toUpperCase()}]]` : answer
+}
