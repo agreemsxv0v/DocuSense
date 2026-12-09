@@ -130,6 +130,29 @@ describe('POST /api/message', () => {
     expect(m.deleteMessages).toHaveBeenCalled()
   })
 
+  describe('running code for calculations', () => {
+    const codeAllowed = async (fileName: string, message: string) => {
+      m.findFiles.mockResolvedValue([{ id: 'f1', name: fileName, url: 'http://x' }])
+      m.streamChat.mockResolvedValue(textStream('ok'))
+      await events(await ask({ fileId: 'f1', message }))
+      return m.streamChat.mock.calls[0]![0].canRunCode
+    }
+
+    it('is on for a spreadsheet, whatever is asked', async () => {
+      expect(await codeAllowed('orders.csv', "What is Priya Nair's salary?")).toBe(true)
+      m.streamChat.mockClear()
+      expect(await codeAllowed('staff.xlsx', 'Who works in Sales?')).toBe(true)
+    })
+
+    it('is on when a document question needs a calculation', async () => {
+      expect(await codeAllowed('report.pdf', 'What is the total of all fees?')).toBe(true)
+    })
+
+    it('is off for a plain lookup in a document', async () => {
+      expect(await codeAllowed('report.pdf', 'Where is the fire assembly point?')).toBe(false)
+    })
+  })
+
   it('removes the question when reading the file fails', async () => {
     m.getContext.mockRejectedValue(new Error('Download failed (404)'))
 

@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest'
+import { needsCalculation } from './question'
+
+describe('needsCalculation', () => {
+  it.each([
+    'What is the total number of units sold?',
+    'Which region had the highest total revenue (units times unit price)?',
+    'What is the average salary in Sales?',
+    'How many orders came from the East region?',
+    'What percentage of orders were Pallet-Std?',
+    'Who sold the most units?',
+  ])('is true for %s', (question) => expect(needsCalculation(question)).toBe(true))
+
+  it.each([
+    'What is the laptop budget for new hires?',
+    'Where is the fire assembly point?',
+    'What is the support email address?',
+    'When is the next meeting?',
+    'Who is the chief executive officer?',
+  ])('is false for %s', (question) => expect(needsCalculation(question)).toBe(false))
+})

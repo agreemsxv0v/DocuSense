@@ -22,6 +22,12 @@ const hasSubject = (question: string) =>
     .split(/[^\p{L}\p{N}]+/u)
     .some((word) => word.length > 1 && !EMPTY_WORDS.has(word))
 
+// working these out needs real arithmetic, which the model is not good at without running code
+const NEEDS_CALCULATION =
+  /\b(total|totals|sum|add up|average|mean|median|percent\w*|how many|count|number of|revenue|most|least|highest|lowest|largest|smallest|biggest|maximum|minimum|difference|per)\b/i
+
+export const needsCalculation = (question: string) => NEEDS_CALCULATION.test(question)
+
 export const needsWholeDocument = (question: string) =>
   !hasSubject(question) ||
   NEEDS_EVERYTHING.test(question) ||

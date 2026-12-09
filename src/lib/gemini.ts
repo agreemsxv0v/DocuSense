@@ -79,15 +79,21 @@ export const embed = async (
 
 export type ChatTurn = { role: 'user' | 'model'; text: string }
 
-/** Streams the reply as plain text and calls onComplete with the whole answer. */
+/**
+ * Streams the reply as plain text and calls onComplete with the whole answer.
+ * With canRunCode, Gemini may write and run code, so totals and counts are
+ * calculated instead of guessed: the small model adds long columns wrongly.
+ */
 export const streamChat = async ({
   system,
   turns,
   onComplete,
+  canRunCode = false,
 }: {
   system: string
   turns: ChatTurn[]
   onComplete: (answer: string) => Promise<void>
+  canRunCode?: boolean
 }) => {
   const response = await request(
     `${CHAT_MODEL}:streamGenerateContent?alt=sse`,
@@ -95,6 +101,7 @@ export const streamChat = async ({
       systemInstruction: { parts: [{ text: system }] },
       contents: turns.map(({ role, text }) => ({ role, parts: [{ text }] })),
       generationConfig: { temperature: 0 },
+      ...(canRunCode && { tools: [{ codeExecution: {} }] }),
     },
     QUICK
   )
