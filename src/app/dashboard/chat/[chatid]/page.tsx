@@ -5,8 +5,8 @@ import { db } from '@/db'
 import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server'
 import { notFound, redirect } from 'next/navigation'
 
-const Page = async ({ params }: { params: { chatid: string } }) => {
-    const { chatid } = params
+const Page = async ({ params }: { params: Promise<{ chatid: string }> }) => {
+    const { chatid } = await params
 
     const { getUser } = getKindeServerSession()
     const user = await getUser()
