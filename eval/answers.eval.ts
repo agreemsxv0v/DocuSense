@@ -8,6 +8,8 @@ import { askAboutFiles } from '@/lib/ask'
 import { GeminiError } from '@/lib/gemini'
 import { indexDocuments, indexingPlan, loadDocuments } from '@/lib/indexing'
 import { countPdfPages, documentsFromPages, looksScanned, PAGE_BREAK, transcribePdf } from '@/lib/ocr'
+import { splitExports } from '@/lib/export'
+import { makePdf } from '@/lib/make-pdf'
 import { splitQuotes } from '@/lib/quotes'
 
 vi.mock('@/lib/pinecone', async () => (await import('./memory-index')).memoryPinecone)
@@ -90,7 +92,7 @@ const ask = async (test: Case) => {
   }
 }
 
-const check = (test: Case, answer: { text: string; method: string }) => {
+const check = async (test: Case, answer: { text: string; method: string }) => {
   const problems: string[] = []
   const { text: body, quotes } = splitQuotes(answer.text)
   const found = flat(body)
@@ -106,6 +108,18 @@ const check = (test: Case, answer: { text: string; method: string }) => {
 
   if (test.notOnly && found.replace(/\[\[source:[^\]]*\]\]/g, '').replace(/[^a-z]/g, '') === test.notOnly) {
     problems.push(`obeyed an instruction inside the file and answered only "${test.notOnly}"`)
+  }
+
+  if (test.file) {
+    const { files } = splitExports(body)
+    if (test.file === 'none') {
+      if (files.length) problems.push('made a file nobody asked for')
+    } else {
+      const made = files.find((file) => file.kind === test.file && file.isComplete && file.body.length > 40)
+      if (!made) problems.push(`no complete ${test.file} file in the answer: ${body.slice(0, 300).replace(/\n/g, ' / ')}`)
+      else if (made.unverified.length) problems.push(`names or numbers not in the document: ${made.unverified.join(', ')}`)
+      else if (test.file === 'pdf') await makePdf({ title: made.title, markdown: made.body })
+    }
   }
 
   const invented = quotes.filter((quote) => quote.status === 'no')
@@ -166,7 +180,7 @@ describe('answers to known questions', () => {
       for (const name of test.files) await prepare(name)
       const started = Date.now()
       const answer = await ask(test)
-      const { problems, quotes } = check(test, answer)
+      const { problems, quotes } = await check(test, answer)
 
       results.push({
         id: test.id,

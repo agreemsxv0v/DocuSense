@@ -6,6 +6,7 @@ import { streamChat } from './gemini'
 import { getContext } from './indexing'
 import { SYSTEM_PROMPT } from './prompt'
 import { needsCalculation } from './question'
+import { summarizeExports, verifyExports } from './export'
 import { splitQuotes, verifyQuotes } from './quotes'
 import type { ChatStep } from '@/types/chat'
 
@@ -46,7 +47,7 @@ export const askAboutFiles = async ({
       ...history.map((msg) => ({
         role: msg.isUserMessage ? ('user' as const) : ('model' as const),
         // the quotes only matter beside the answer they belong to
-        text: msg.isUserMessage ? msg.text : splitQuotes(msg.text).text,
+        text: msg.isUserMessage ? msg.text : summarizeExports(splitQuotes(msg.text).text),
       })),
       {
         role: 'user',
@@ -54,7 +55,7 @@ export const askAboutFiles = async ({
       },
     ],
     onComplete: async (answer) => {
-      await onAnswer?.(verifyQuotes(answer, context.text))
+      await onAnswer?.(verifyExports(verifyQuotes(answer, context.text), context.text, message))
     },
   })
 }
