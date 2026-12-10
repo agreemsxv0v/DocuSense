@@ -25,8 +25,15 @@ const ICONS: Record<Status, { Icon: typeof CheckCircle2; colour: string; label: 
 /** Paste a job description and see how well the resume fits it. */
 const JobMatchButton = ({ fileId, className }: { fileId: string; className?: string }) => {
     const [job, setJob] = useState('')
+    // a file never changes, so once is enough
+    const { data: isResume } = trpc.isResume.useQuery(
+        { fileId },
+        { staleTime: Infinity, cacheTime: Infinity, refetchOnWindowFocus: false }
+    )
     const { mutate: match, data, error, isLoading, reset } = trpc.matchJob.useMutation()
     const length = job.trim().length
+
+    if (!isResume) return null
 
     return (
         <Dialog>

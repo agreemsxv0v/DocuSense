@@ -17,6 +17,7 @@ import { failStuckFiles } from "@/lib/stuck-files";
 import { downloadDocuments, isAiConfigured } from "@/lib/indexing";
 import { suggestQuestions } from "@/lib/suggestions";
 import { matchJob } from "@/lib/job-match";
+import { looksLikeResume } from "@/lib/resume";
 import { today } from "@/lib/ask";
 import { GeminiError } from "@/lib/gemini";
 import { MAX_JOB_LENGTH, MIN_JOB_LENGTH } from "@/config/job-match";
@@ -311,6 +312,28 @@ export const appRouter = router({
       } catch (error) {
         console.error('Could not suggest questions', error)
         return []
+      }
+    }),
+
+  // the job match is offered only for resumes
+  isResume: privateProcedure
+    .input(z.object({ fileId: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const file = await db.file.findFirst({
+        where: { id: input.fileId, userId: ctx.userId, uploadStatus: 'SUCCESS' },
+      })
+      if (!file) throw new TRPCError({ code: 'NOT_FOUND' })
+      // spreadsheets are never resumes
+      if (/\.(csv|xlsx)$/i.test(file.name)) return false
+      // the name may already settle it, without downloading anything
+      if (looksLikeResume('', file.name)) return true
+
+      try {
+        const documents = await downloadDocuments(file)
+        return looksLikeResume(documents.map((doc) => doc.pageContent).join('\n'), file.name)
+      } catch (error) {
+        console.error('Could not tell whether the file is a resume', error)
+        return false
       }
     }),
 
