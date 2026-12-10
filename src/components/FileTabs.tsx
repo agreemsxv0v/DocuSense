@@ -8,12 +8,14 @@ import DocumentViewer from './DocumentViewer'
 import PdfRenderer from './PdfRenderer'
 
 /** One tab for each file of a chat, showing the chosen document. */
-const FileTabs = ({ files }: { files: { id: string; name: string; url: string }[] }) => {
+const FileTabs = ({ files }: { files: { id: string; name: string }[] }) => {
     const [activeId, setActiveId] = useState(files[0]?.id)
     const file = files.find((f) => f.id === activeId) ?? files[0]
     if (!file) return null
 
     const extension = getExtension(file.name) ?? 'pdf'
+    // through this site, which is quicker on some networks than the storage itself
+    const fileUrl = `/api/file/${file.id}`
 
     return (
         // the viewers shrink by the height of the tab row
@@ -39,9 +41,9 @@ const FileTabs = ({ files }: { files: { id: string; name: string; url: string }[
 
             {/* the key makes each file start fresh: page 1, first sheet */}
             {extension === 'pdf' ? (
-                <PdfRenderer key={file.id} url={file.url} />
+                <PdfRenderer key={file.id} url={fileUrl} />
             ) : (
-                <DocumentViewer key={file.id} url={file.url} extension={extension} />
+                <DocumentViewer key={file.id} url={fileUrl} extension={extension} />
             )}
         </div>
     )

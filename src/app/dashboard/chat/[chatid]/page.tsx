@@ -15,7 +15,7 @@ const Page = async ({ params }: { params: Promise<{ chatid: string }> }) => {
 
     const chat = await db.chat.findFirst({
         where: { id: chatid, userId: user.id },
-        include: { files: { select: { id: true, name: true, url: true }, orderBy: { createdAt: 'asc' } } },
+        include: { files: { select: { id: true, name: true }, orderBy: { createdAt: 'asc' } } },
     })
 
     if (!chat) notFound()
