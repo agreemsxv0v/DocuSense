@@ -5,10 +5,11 @@ import { PDFLoader } from 'langchain/document_loaders/fs/pdf'
 import { RecursiveCharacterTextSplitter } from 'langchain/text_splitter'
 
 import { extractText, getExtension } from './documents'
+import { searchQuestion, type Turn } from './follow-up'
 import { embed, EMBEDDING_BATCH } from './gemini'
 import { documentsFromExtractedText } from './ocr'
 import { getIndex } from './pinecone'
-import { needsWholeDocument } from './question'
+import { hasLikelyTypo, needsWholeDocument } from './question'
 
 const TOP_K = 8
 
@@ -216,7 +217,9 @@ const findPassages = async (
 export const getContext = async (
   files: StoredFile[],
   question: string,
-  onStep: OnStep
+  onStep: OnStep,
+  /** earlier messages, which say what a follow-up question is about */
+  history: Turn[] = []
 ) => {
   onStep('opening')
   const loaded = await Promise.all(
@@ -235,8 +238,8 @@ export const getContext = async (
       .join('\n\n'),
   })
 
-  const bestParts = async (isUrgent: boolean) => {
-    const [vector] = await embed([question], 'RETRIEVAL_QUERY')
+  const bestParts = async (isUrgent: boolean, query = question) => {
+    const [vector] = await embed([query], 'RETRIEVAL_QUERY')
     // each file gets a share, so comparing them stays possible
     const topK = Math.max(3, Math.ceil(TOP_K / files.length))
 
@@ -251,13 +254,21 @@ export const getContext = async (
   }
 
   const allDocuments = loaded.flatMap(({ documents }) => documents)
-  if (!fitsInOneRequest(allDocuments)) return bestParts(false)
+  // too big to read whole, so even a follow-up has to be searched for
+  if (!fitsInOneRequest(allDocuments)) {
+    return bestParts(false, await searchQuestion(question, history))
+  }
 
   const length = textLength(allDocuments)
   // finding a particular row by meaning works badly, so spreadsheets stay whole
   const hasSpreadsheet = files.some((file) => /\.(csv|xlsx)$/i.test(file.name))
 
-  if (length < SEARCH_FROM || hasSpreadsheet || needsWholeDocument(question)) {
+  if (
+    length < SEARCH_FROM ||
+    hasSpreadsheet ||
+    needsWholeDocument(question) ||
+    hasLikelyTypo(question, wholeText(allDocuments))
+  ) {
     return everything()
   }
 

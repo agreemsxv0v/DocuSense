@@ -45,6 +45,7 @@ export const CASES: Case[] = [
 
   // mid-size text: searched
   { id: 'handbook-laptop', files: handbook, question: 'What is the laptop budget for new hires?', has: ['1430'], method: 'rag' },
+  { id: 'handbook-typo', files: handbook, question: 'What is the labtop budget for new hires?', has: ['1430', 'laptop'], method: 'whole' },
   { id: 'handbook-fire', files: handbook, question: 'Where is the fire assembly point?', has: ['blue bench', 'building c'], method: 'rag' },
   { id: 'handbook-wifi', files: handbook, question: 'How often does the guest Wi-Fi password rotate?', has: ['61'], method: 'rag' },
   { id: 'handbook-ceo', files: handbook, question: 'Who is the chief executive officer?', has: ['quenby'], method: 'rag' },

@@ -31,7 +31,7 @@ export const askAboutFiles = async ({
   /** the whole answer, with its quotes marked as found or not found */
   onAnswer?: (text: string) => Promise<void>
 }) => {
-  const context = await getContext(files, message, (step) => onStep?.(step))
+  const context = await getContext(files, message, (step) => onStep?.(step), history)
 
   onMethod?.(context.parts ? `rag:${context.parts}` : 'full')
   onStep?.('writing')

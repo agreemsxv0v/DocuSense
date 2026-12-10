@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { needsCalculation } from './question'
+import { hasLikelyTypo, needsCalculation } from './question'
+
+describe('hasLikelyTypo', () => {
+  const report = 'Iron studies: test not taken. Vitamin B12 is low. Cholesterol total 149. The laptop budget for new hires. Then see the notes.'
+
+  it.each([
+    'what is the icon condition in my report',
+    'How is my cholestrol?',
+    'What is the labtop budget?',
+    'How is my vitmain level?',
+  ])('is true for %s', (question) => expect(hasLikelyTypo(question, report)).toBe(true))
+
+  it.each([
+    'What is my iron condition?',
+    'What is the laptop budget for a new hire?',
+    'When was the test taken?',
+    'Who is the chief executive officer?',
+  ])('is false for %s', (question) => expect(hasLikelyTypo(question, report)).toBe(false))
+})
 
 describe('needsCalculation', () => {
   it.each([
