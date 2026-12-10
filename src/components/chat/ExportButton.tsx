@@ -3,17 +3,7 @@
 import { useState } from 'react'
 import { AlertTriangle, Download, FileText, Loader2, Sheet } from 'lucide-react'
 import { fileNameFor, type ExportFile } from '@/lib/export'
-
-const save = (data: BlobPart, type: string, name: string) => {
-    const url = URL.createObjectURL(new Blob([data], { type }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = name
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
+import { saveFile } from '@/lib/save-file'
 
 /** Download button for a file the user asked for. The PDF is built when it is clicked. */
 const ExportButton = ({ file, source, isMultiFile }: { file: ExportFile; source?: string; isMultiFile?: boolean }) => {
@@ -40,10 +30,10 @@ const ExportButton = ({ file, source, isMultiFile }: { file: ExportFile; source?
                 // loaded now, as most chats never need it
                 const { makePdf } = await import('@/lib/make-pdf')
                 const bytes = await makePdf({ title: file.title, markdown: file.body, source })
-                save(bytes, 'application/pdf', `${name}.pdf`)
+                await saveFile(bytes, 'application/pdf', `${name}.pdf`)
             } else {
                 // the byte order mark makes Excel read accents correctly
-                save('﻿' + file.body + '\n', 'text/csv;charset=utf-8', `${name}.csv`)
+                await saveFile('﻿' + file.body + '\n', 'text/csv;charset=utf-8', `${name}.csv`)
             }
         } catch (error) {
             console.error('Could not make the file', error)
