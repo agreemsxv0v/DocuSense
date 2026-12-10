@@ -7,9 +7,11 @@ import { RecursiveCharacterTextSplitter } from 'langchain/text_splitter'
 import { extractText, getExtension } from './documents'
 import { searchQuestion, type Turn } from './follow-up'
 import { embed, EMBEDDING_BATCH } from './gemini'
+import { combine } from './hybrid'
 import { documentsFromExtractedText } from './ocr'
 import { getIndex } from './pinecone'
 import { hasLikelyTypo, needsWholeDocument } from './question'
+import type { FoundPassage } from './retrieval'
 
 const TOP_K = 8
 
@@ -180,8 +182,8 @@ const wholeText = (documents: Document[]) =>
     .join('\n\n')
 
 /**
- * Passages relevant to the question, for large files. One that is not fully
- * indexed is finished on its next question.
+ * Passages closest in meaning to the question, for large files. One that is not
+ * fully indexed is finished on its next question.
  */
 const findPassages = async (
   file: StoredFile,
@@ -212,7 +214,8 @@ const findPassages = async (
 /**
  * What Gemini needs to answer: the whole text of the files, or the parts of
  * each that match the question (RAG). With several files every part is headed
- * by its file name. `parts` is how many passages were used, 0 for everything.
+ * by its file name. `parts` is how many passages were used, 0 for everything,
+ * and `found` says where each was and how it was found.
  */
 export const getContext = async (
   files: StoredFile[],
@@ -233,6 +236,7 @@ export const getContext = async (
   const everything = () => ({
     isComplete: true,
     parts: 0,
+    found: [] as FoundPassage[],
     text: loaded
       .map(({ file, documents }) => heading(file) + wholeText(documents))
       .join('\n\n'),
@@ -244,13 +248,20 @@ export const getContext = async (
     const topK = Math.max(3, Math.ceil(TOP_K / files.length))
 
     const sections: string[] = []
-    let parts = 0
+    const found: FoundPassage[] = []
     for (const { file, documents } of loaded) {
-      const passages = await findPassages(file, documents, vector!, topK, onStep, isUrgent)
-      parts += passages.length
-      sections.push(heading(file) + passages.join('\n\n---\n\n'))
+      const byMeaning = await findPassages(file, documents, vector!, topK, onStep, isUrgent)
+      // and by the words themselves, which finds codes and names meaning misses
+      const matches = combine(
+        query,
+        await toChunks(documents),
+        byMeaning,
+        files.length > 1 ? file.name : undefined
+      )
+      found.push(...matches.found)
+      sections.push(heading(file) + matches.passages.join('\n\n---\n\n'))
     }
-    return { isComplete: false, parts, text: sections.join('\n\n') }
+    return { isComplete: false, parts: found.length, found, text: sections.join('\n\n') }
   }
 
   const allDocuments = loaded.flatMap(({ documents }) => documents)

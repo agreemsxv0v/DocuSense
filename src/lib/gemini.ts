@@ -129,7 +129,8 @@ export const streamChat = async ({
 }: {
   system: string
   turns: ChatTurn[]
-  onComplete: (answer: string) => Promise<void>
+  /** isCutOff: the model stopped before it had finished, so some is missing */
+  onComplete: (answer: string, isCutOff: boolean) => Promise<void>
   canRunCode?: boolean
 }) => {
   const response = await request(
@@ -150,6 +151,8 @@ export const streamChat = async ({
   let buffer = ''
   let answer = ''
   let isCancelled = false
+  // a reply that is whole says so at the end
+  let finishReason: string | undefined
 
   return new ReadableStream<Uint8Array>({
     // nobody wants the rest, for example after Stop: hang up on Gemini
@@ -184,6 +187,7 @@ export const streamChat = async ({
         for (const line of lines) {
           if (!line.startsWith('data:')) continue
           const data = JSON.parse(line.slice(5))
+          finishReason = data.candidates?.[0]?.finishReason ?? finishReason
           const text: string =
             data.candidates?.[0]?.content?.parts
               ?.map((part: { text?: string }) => part.text ?? '')
@@ -195,7 +199,8 @@ export const streamChat = async ({
         }
 
         if (done) {
-          if (answer) await onComplete(answer)
+          // an overload in the middle arrives as an error in the stream, with no reason
+          if (answer) await onComplete(answer, finishReason !== 'STOP')
           controller.close()
           return
         }
