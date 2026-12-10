@@ -97,8 +97,18 @@ export const embed = async (
 }
 
 /** One answer, not streamed, for work such as reading a scanned file. */
-export const generateText = async (model: string, body: unknown) => {
-  const response = await request(`${model}:generateContent`, body, PATIENT)
+export const generateText = async (
+  model: string,
+  body: unknown,
+  // for something nice to have, which is not worth waiting out a limit for
+  isOptional = false
+) => {
+  const response = await request(
+    `${model}:generateContent`,
+    body,
+    isOptional ? QUICK : PATIENT,
+    isOptional ? ANSWER_WAIT_MS : undefined
+  )
   const data = await response.json()
   const parts: { text?: string }[] = data.candidates?.[0]?.content?.parts ?? []
   return parts.map((part) => part.text ?? '').join('')

@@ -12,6 +12,7 @@ import QuoteNote from "./QuoteNote"
 import { splitQuotes } from "@/lib/quotes"
 import { splitExports } from "@/lib/export"
 import ExportButton from "./ExportButton"
+import CopyButton from "./CopyButton"
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { format } from "date-fns"
@@ -117,16 +118,19 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                     {message.id !== 'loading-message' ? (
                         <div
                             className={cn(
-                                'text-xs select-none mt-0.5 w-full text-right',
+                                'flex items-center justify-between gap-3 text-xs select-none mt-0.5 w-full',
                                 {
                                     'text-zinc-500 dark:text-zinc-400': !message.isUserMessage,
                                     'text-blue-500 dark:text-blue-300': message.isUserMessage,
                                 }
                             )}>
-                            {format(
-                                new Date(message.createdAt),
-                                'HH:mm'
-                            )}
+                            {exported?.text && !isAnswering ? <CopyButton markdown={exported.text} /> : null}
+                            <span className='ml-auto'>
+                                {format(
+                                    new Date(message.createdAt),
+                                    'HH:mm'
+                                )}
+                            </span>
                         </div>
                     ) : null}
                 </div>

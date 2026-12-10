@@ -10,6 +10,8 @@ import {
     useState,
 } from 'react'
 
+import { PageJumpContext, type PageRequest } from './PageJump'
+
 const STORAGE_KEY = 'docusense-chat-width'
 const DEFAULT_CHAT_PERCENT = 43
 const MIN_DOCUMENT_PX = 360
@@ -22,6 +24,14 @@ const SplitPane = ({ left, right }: { left: ReactNode; right: ReactNode }) => {
     const [chatPercent, setChatPercent] = useState(DEFAULT_CHAT_PERCENT)
     const [isDragging, setIsDragging] = useState(false)
     const [tab, setTab] = useState<'document' | 'chat'>('chat')
+
+    const [request, setRequest] = useState<PageRequest | null>(null)
+
+    const showPage = (next: PageRequest) => {
+        setRequest(next)
+        // on a small screen the document is behind the other tab
+        setTab('document')
+    }
 
     // restore the width chosen last time
     useEffect(() => {
@@ -54,6 +64,7 @@ const SplitPane = ({ left, right }: { left: ReactNode; right: ReactNode }) => {
     }
 
     return (
+        <PageJumpContext.Provider value={{ request, showPage, done: () => setRequest(null) }}>
         <div
             ref={containerRef}
             style={{ '--chat-width': `${chatPercent}%` } as CSSProperties}
@@ -105,6 +116,7 @@ const SplitPane = ({ left, right }: { left: ReactNode; right: ReactNode }) => {
                 {right}
             </div>
         </div>
+        </PageJumpContext.Provider>
     )
 }
 

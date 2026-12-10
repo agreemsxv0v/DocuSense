@@ -4,6 +4,7 @@ import { MessageSquare } from "lucide-react"
 import Skeleton from "react-loading-skeleton"
 import Message from "./Message"
 import AnswerProgress from "./AnswerProgress"
+import SuggestedQuestions from "./SuggestedQuestions"
 import { useContext, useEffect, useRef } from "react"
 import { ChatContext } from "./ChatContext"
 import { useIntersection } from '@mantine/hooks'
@@ -103,6 +104,7 @@ const Messages = ({ target }: MessagesProps) => {
                     <p className='text-zinc-500 dark:text-zinc-400 text-sm'>
                         Ask your first question to get started.
                     </p>
+                    {'fileId' in target ? <SuggestedQuestions fileId={target.fileId} /> : null}
                 </div>
             )}
         </div>

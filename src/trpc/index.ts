@@ -14,6 +14,8 @@ import { PLANS } from '@/config/stripe'
 import { absoluteUrl } from "@/lib/utils";
 import { deleteStoredCopies } from "@/lib/cleanup";
 import { failStuckFiles } from "@/lib/stuck-files";
+import { downloadDocuments, isAiConfigured } from "@/lib/indexing";
+import { suggestQuestions } from "@/lib/suggestions";
 import { MAX_CHAT_FILES, MIN_CHAT_FILES } from "@/config/chat";
 
 // everything but the scanned text, which is large and only the server needs
@@ -278,6 +280,25 @@ export const appRouter = router({
       }
     }),
   
+  // shown before the first question; an empty list just shows none
+  getSuggestedQuestions: privateProcedure
+    .input(z.object({ fileId: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const file = await db.file.findFirst({
+        where: { id: input.fileId, userId: ctx.userId, uploadStatus: 'SUCCESS' },
+      })
+      if (!file) throw new TRPCError({ code: 'NOT_FOUND' })
+      if (!isAiConfigured()) return []
+
+      try {
+        const documents = await downloadDocuments(file)
+        return await suggestQuestions(documents.map((doc) => doc.pageContent).join('\n\n'))
+      } catch (error) {
+        console.error('Could not suggest questions', error)
+        return []
+      }
+    }),
+
   getFile: privateProcedure
     .input(z.object({ key: z.string() }))
     .mutation(async ({ ctx, input }) => {

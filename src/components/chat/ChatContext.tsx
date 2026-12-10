@@ -7,6 +7,8 @@ import type { ChatEvent, ChatStep, ChatTarget } from "@/types/chat";
 
 type StreamResponse = {
     addMessage: () => void,
+    /** sends a question that was not typed, such as a suggested one */
+    askQuestion: (question: string) => void,
     /** gives up on the answer that is arriving; the question stays in the chat */
     stopAnswer: () => void,
     message: string,
@@ -22,6 +24,7 @@ type StreamResponse = {
 
 export const ChatContext = createContext<StreamResponse>({
     addMessage: () => { },
+    askQuestion: () => { },
     stopAnswer: () => { },
     message: '',
     handleInputChange: () => { },
@@ -274,6 +277,11 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
         sendMessage({ message })
     }
 
+    const askQuestion = (question: string) => {
+        if (isSending || !isReady) return
+        sendMessage({ message: question })
+    }
+
     const stopAnswer = () => abort.current?.abort()
 
     // send the waiting question once the file is ready
@@ -287,6 +295,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
         <ChatContext.Provider
             value={{
                 addMessage,
+                askQuestion,
                 stopAnswer,
                 message,
                 handleInputChange,
