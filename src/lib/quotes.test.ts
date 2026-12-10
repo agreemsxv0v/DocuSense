@@ -150,3 +150,23 @@ describe('quotePage', () => {
     expect(quotePage('notes.txt')).toBeNull()
   })
 })
+
+describe('quotes from text that runs words together', () => {
+  // as read from a real PDF, where the space is lost at the end of a line
+  const context = '[Page 5]\n\u25cfIPv4 Address:An IP address is a 32-bit dynamic addressof a node in the network. An\nIPv4 address has 4 octets of 8-bit each with eachnumber with a value up to 255.'
+  const check = (quote: string) => verifyQuotes(`[[QUOTE: "${quote}"]]`, context)
+
+  it('finds a correct quote, and its page', () => {
+    expect(check('An IP address is a 32-bit dynamic address of a node in the network.')).toContain('[[QUOTE|ok|page 5|')
+    expect(check('An IPv4 address has 4 octets of 8-bit each with each number with a value up to 255.')).toContain('[[QUOTE|ok|page 5|')
+  })
+
+  it('still catches a changed number or word', () => {
+    expect(check('An IP address is a 64-bit dynamic address of a node in the network.')).toContain('[[QUOTE|no|')
+    expect(check('An IP address is a 32-bit static address of a node in the network.')).toContain('[[QUOTE|no|')
+  })
+
+  it('does not join words for a very short quote', () => {
+    expect(check('dress of a')).toContain('[[QUOTE|no|')
+  })
+})

@@ -14,6 +14,8 @@ const UNFINISHED_TAG = /\[\[?(?:Q(?:U(?:O(?:T(?:E[\s\S]*)?)?)?)?)?$/
 const MAX_QUOTES = 3
 // a few characters would match almost anywhere
 const MIN_LENGTH = 6
+// without spaces to separate words, it takes more to be sure
+const MIN_GLUED_LENGTH = 15
 
 const normalize = (text: string) =>
   text
@@ -24,6 +26,8 @@ const normalize = (text: string) =>
     .replace(/\\[tnr]|\|/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
+
+const unspaced = (text: string) => text.replace(/ /g, '')
 
 type Segment = { file?: string; page?: number; text: string }
 
@@ -69,13 +73,23 @@ export const findQuote = (segments: Segment[], quote: string) => {
     .filter(Boolean)
   if (parts.join('').length < MIN_LENGTH) return null
 
-  const holdsAll = (text: string) => parts.every((part) => text.includes(part))
+  const search = (wanted: string[], read: (text: string) => string) => {
+    const holdsAll = (text: string) => wanted.every((part) => text.includes(part))
 
-  const segment = segments.find(({ text }) => holdsAll(text))
-  if (segment) return { where: where(segment) }
+    const segment = segments.find(({ text }) => holdsAll(read(text)))
+    if (segment) return { where: where(segment) }
 
-  // the words may run across a page break
-  return holdsAll(segments.map(({ text }) => text).join(' ')) ? { where: '' } : null
+    // the words may run across a page break
+    return holdsAll(read(segments.map(({ text }) => text).join(' '))) ? { where: '' } : null
+  }
+
+  const found = search(parts, (text) => text)
+  if (found) return found
+
+  // text taken from a PDF often loses the space where a line wraps ("addressof"),
+  // so the same letters in the same order count too
+  const glued = parts.map(unspaced)
+  return glued.join('').length >= MIN_GLUED_LENGTH ? search(glued, unspaced) : null
 }
 
 /** Marks every quote in an answer as found or not found in the text the model was given. */
