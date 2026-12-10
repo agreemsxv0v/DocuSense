@@ -36,7 +36,7 @@ const QuoteNote = ({ quotes, isMultiFile }: { quotes: Quote[]; isMultiFile?: boo
                             key={i}
                             type='button'
                             title={`Show page ${target.page}`}
-                            onClick={() => showPage(target)}
+                            onClick={() => showPage({ ...target, quote: quote.text })}
                             className='flex w-full items-start gap-1.5 rounded text-left text-zinc-600 hover:bg-black/5 dark:text-zinc-300 dark:hover:bg-white/5'>
                             {found}
                         </button>
