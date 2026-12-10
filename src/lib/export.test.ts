@@ -83,6 +83,9 @@ describe('findUnverified', () => {
   it('does not flag an ordinary heading word such as Expertise', () => {
     expect(findUnverified('Technical Skills and Expertise', resume)).toEqual([])
   })
+  it('does not flag the wording of report headings', () => {
+    expect(findUnverified('### Vital Parameters & Findings\n### Vitals & Physical Measurements\n### Suggested Future Tests', resume)).toEqual([])
+  })
   it('flags a capitalized word in the middle of a sentence', () => {
     expect(findUnverified('He moved to Berlin for work', resume)).toEqual(['Berlin'])
   })

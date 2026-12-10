@@ -40,6 +40,8 @@ const Page = async ({ params }: PageProps) => {
 
     const plan = await getUserSubscriptionPlan()
     const extension = getExtension(file.name) ?? "pdf"
+    // through this site, which is quicker on some networks than the storage itself
+    const fileUrl = `/api/file/${file.id}`
 
     return (
         <div className='flex-1 justify-between flex flex-col h-[calc(100dvh-3.5rem)]'>
@@ -47,9 +49,9 @@ const Page = async ({ params }: PageProps) => {
                 left={
                     <div className='px-2 py-3 sm:px-6 lg:py-6 lg:pl-8 xl:pl-6'>
                         {extension === "pdf" ? (
-                            <PdfRenderer url={file.url} />
+                            <PdfRenderer url={fileUrl} />
                         ) : (
-                            <DocumentViewer url={file.url} extension={extension} />
+                            <DocumentViewer url={fileUrl} extension={extension} />
                         )}
                     </div>
                 }

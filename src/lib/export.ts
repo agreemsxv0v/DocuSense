@@ -94,7 +94,10 @@ const PLAIN_WORDS = new Set(
   person phone plan policy price prices process profile project projects question questions range rate reason
   record records region report reports requirement requirements result results resume review role rules salary
   scope second section sections service services skill skills source status step steps summary table team term terms
-  third time title tools total type types update value values week weeks work year years`
+  third time title tools total type types update value values week weeks work year years
+  abnormal analysis assessment conclusion finding findings future highlights indicators insights interpretation
+  level levels measurement measurements normal observation observations parameter parameters physical
+  recommendation recommendations suggested test tests vital vitals`
     .split(/\s+/)
     .filter(Boolean)
 )
