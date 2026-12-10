@@ -57,11 +57,12 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                 maxRows={4}
                                 onChange={handleInputChange}
                                 value={message}
-                                // labels the Enter key "send" on phone keyboards
-                                {...{ enterKeyHint: 'send' }}
                                 onKeyDown={(e) => {
+                                    // phones have no Shift+Enter: there Enter starts a new line
+                                    // and the button sends
+                                    const isTouch = window.matchMedia('(pointer: coarse)').matches
                                     // Enter while picking a suggested word is not "send"
-                                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                                    if (e.key === 'Enter' && !e.shiftKey && !isTouch && !e.nativeEvent.isComposing) {
                                         e.preventDefault()
                                         if (isDisabled) return
 
