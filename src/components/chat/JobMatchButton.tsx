@@ -108,7 +108,7 @@ const JobMatchButton = ({ fileId, className }: { fileId: string; className?: str
                                     </div>
                                 ) : null}
                                 <p className='text-xs text-zinc-500 dark:text-zinc-400'>
-                                    An AI estimate to guide you, not how an employer will score it. Only add what you have really done.
+                                    Skills and degrees count for more than general qualities. This is an AI estimate to guide you, not how an employer will score it. Please only add what you have really done.
                                 </p>
                             </>
                         )}

@@ -21,7 +21,8 @@ describe('hasLikelyTypo', () => {
     'What is the laptop budget for a new hire?',
     'When was the test taken?',
     'Who is the chief executive officer?',
-  ])('is false for %s', (question) => expect(hasLikelyTypo(question, report)).toBe(false))
+    'Who started leading the company?',
+  ])('is false for %s', (question) => expect(hasLikelyTypo(question, `${report} The loading bay. Stored goods.`)).toBe(false))
 })
 
 describe('needsCalculation', () => {
