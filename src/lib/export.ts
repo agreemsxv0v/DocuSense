@@ -55,6 +55,13 @@ export const splitExports = (answer: string): { text: string; files: ExportFile[
   return { text: text.replace(/\n{3,}/g, '\n\n').trim(), files }
 }
 
+/** 900 B, 88 KB, 1.4 MB */
+export const formatSize = (bytes: number) => {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
 /** A file name that is safe on every system, without the extension. */
 export const fileNameFor = (title: string) =>
   title
