@@ -77,6 +77,7 @@ const UserAccountNav = async ({
 
                 {/* a plain link, so the whole row is clickable (next/link would prefetch and log out) */}
                 <DropdownMenuItem asChild className='cursor-pointer'>
+                    {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- sign-in addresses need a full page load */}
                     <a href='/api/auth/logout'>Log out</a>
                 </DropdownMenuItem>
             </DropdownMenuContent>

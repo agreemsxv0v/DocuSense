@@ -39,6 +39,7 @@ const MobileNav = () => {
                 <div className='fixed animate-in slide-in-from-top-5 fade-in-20 inset-0 z-0 w-full'>
                     <ul className='absolute bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 shadow-xl grid w-full gap-3 px-10 pt-20 pb-8'>
                         <li>
+                            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- sign-in addresses need a full page load */}
                             <a
                                 className='flex items-center w-full font-semibold text-green-600'
                                 href='/api/auth/register'>
@@ -48,6 +49,7 @@ const MobileNav = () => {
                         </li>
                         <li className='my-3 h-px w-full bg-gray-300 dark:bg-zinc-700' />
                         <li>
+                            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- sign-in addresses need a full page load */}
                             <a
                                 className='flex items-center w-full font-semibold'
                                 href='/api/auth/login'>
