@@ -16,6 +16,10 @@ import { deleteStoredCopies } from "@/lib/cleanup";
 import { failStuckFiles } from "@/lib/stuck-files";
 import { downloadDocuments, isAiConfigured } from "@/lib/indexing";
 import { suggestQuestions } from "@/lib/suggestions";
+import { matchJob } from "@/lib/job-match";
+import { today } from "@/lib/ask";
+import { GeminiError } from "@/lib/gemini";
+import { MAX_JOB_LENGTH, MIN_JOB_LENGTH } from "@/config/job-match";
 import { MAX_CHAT_FILES, MIN_CHAT_FILES } from "@/config/chat";
 
 // everything but the scanned text, which is large and only the server needs
@@ -140,6 +144,17 @@ export const appRouter = router({
       },
     })
   ),
+
+  // removes the messages of one conversation; the files stay
+  clearMessages: privateProcedure
+    // exactly one of the two: with neither, every message of the user would match
+    .input(z.union([
+      z.object({ fileId: z.string().min(1) }),
+      z.object({ chatId: z.string().min(1) }),
+    ]))
+    .mutation(async ({ ctx, input }) => {
+      await db.message.deleteMany({ where: { ...input, userId: ctx.userId } })
+    }),
 
   deleteChat: privateProcedure
     .input(z.object({ id: z.string() }))
@@ -296,6 +311,33 @@ export const appRouter = router({
       } catch (error) {
         console.error('Could not suggest questions', error)
         return []
+      }
+    }),
+
+  // compares a resume with a pasted job description; nothing is saved
+  matchJob: privateProcedure
+    .input(z.object({
+      fileId: z.string(),
+      job: z.string().trim().min(MIN_JOB_LENGTH).max(MAX_JOB_LENGTH),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const file = await db.file.findFirst({
+        where: { id: input.fileId, userId: ctx.userId, uploadStatus: 'SUCCESS' },
+      })
+      if (!file) throw new TRPCError({ code: 'NOT_FOUND', message: 'File not found.' })
+
+      try {
+        const documents = await downloadDocuments(file)
+        return await matchJob(documents.map((doc) => doc.pageContent).join('\n\n'), input.job, today())
+      } catch (error) {
+        console.error('Could not compare with the job', error)
+        const isRateLimit = error instanceof GeminiError && error.status === 429
+        throw new TRPCError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: isRateLimit
+            ? 'The free Gemini limit was reached. Wait a minute and try again.'
+            : 'Could not compare them. Please try again.',
+        })
       }
     }),
 

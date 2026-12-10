@@ -14,7 +14,7 @@ type StoredFile = { id: string; name: string; url: string; extractedText?: strin
 type Message = { text: string; isUserMessage: boolean }
 
 // without it "March 2025 to present" cannot be turned into a length of time
-const today = () =>
+export const today = () =>
   new Date().toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'long',
