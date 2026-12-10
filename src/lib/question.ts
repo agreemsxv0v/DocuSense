@@ -43,23 +43,43 @@ const oneLetterApart = (a: string, b: string) => {
   return short.slice(i) === long.slice(i + 1)
 }
 
+const MAX_GUESSES = 3
+
 /**
- * True when a word of the question is not in the document but one letter from
- * a word that is, as "icon" for "iron". Searching for the wrong spelling finds
- * the wrong parts, so everything is read instead.
+ * Words of the question that are not in the document but one letter from words
+ * that are, as "icon" for "iron", with those words.
  */
-export const hasLikelyTypo = (question: string, text: string) => {
+export const findLikelyTypos = (question: string, text: string) => {
   const split = (value: string) => value.toLowerCase().split(/[^\p{L}]+/u)
   const known = new Set(split(text))
+  const typos: { word: string; meant: string[] }[] = []
 
-  return split(question).some((word) => {
-    if (word.length < 4 || EMPTY_WORDS.has(word) || QUESTION_WORDS.has(word)) return false
+  for (const word of split(question)) {
+    if (word.length < 4 || EMPTY_WORDS.has(word) || QUESTION_WORDS.has(word)) continue
     // a plural or singular of a word in the document is spelled fine
-    if (known.has(word) || known.has(`${word}s`) || known.has(word.replace(/s$/, ''))) return false
+    if (known.has(word) || known.has(`${word}s`) || known.has(word.replace(/s$/, ''))) continue
     // typos rarely change the first letter, while different words often do
-    return Array.from(known).some((other) => other[0] === word[0] && oneLetterApart(word, other))
-  })
+    const meant = Array.from(known).filter(
+      (other) => other.length >= 4 && other[0] === word[0] && oneLetterApart(word, other)
+    )
+    if (meant.length) typos.push({ word, meant: meant.slice(0, MAX_GUESSES) })
+  }
+
+  return typos
 }
+
+/** Searching for a wrong spelling finds the wrong parts, so everything is read instead. */
+export const hasLikelyTypo = (question: string, text: string) =>
+  findLikelyTypos(question, text).length > 0
+
+/** What to tell the model about them, after the question. Empty when there are none. */
+export const typoNote = (question: string, text: string) =>
+  findLikelyTypos(question, text)
+    .map(({ word, meant }) => {
+      const options = meant.map((other) => `"${other}"`).join(' or ')
+      return `\n(The document never says "${word}", so it is most likely a typing mistake for ${options}. Answer about that, even if "${word}" could mean something else, and begin with "Assuming you meant ..." naming the word.)`
+    })
+    .join('')
 
 // working these out needs real arithmetic, which the model is not good at without running code
 const NEEDS_CALCULATION =

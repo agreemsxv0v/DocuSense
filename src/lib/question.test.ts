@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasLikelyTypo, needsCalculation } from './question'
+import { hasLikelyTypo, needsCalculation, typoNote } from './question'
 
 describe('hasLikelyTypo', () => {
   const report = 'Iron studies: test not taken. Vitamin B12 is low. Cholesterol total 149. The laptop budget for new hires. Then see the notes.'
@@ -10,6 +10,11 @@ describe('hasLikelyTypo', () => {
     'What is the labtop budget?',
     'How is my vitmain level?',
   ])('is true for %s', (question) => expect(hasLikelyTypo(question, report)).toBe(true))
+
+  it('tells the model which word was probably meant', () => {
+    expect(typoNote('what is icon condition in my report', report)).toContain('typing mistake for "iron"')
+    expect(typoNote('what is iron condition in my report', report)).toBe('')
+  })
 
   it.each([
     'What is my iron condition?',
