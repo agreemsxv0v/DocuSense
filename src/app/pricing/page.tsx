@@ -225,6 +225,7 @@ const Page = async () => {
                       ) : user ? (
                         <UpgradeButton />
                       ) : (
+                        // eslint-disable-next-line @next/next/no-html-link-for-pages -- sign-in addresses need a full page load
                         <a
                           href='/api/auth/register'
                           className={buttonVariants({

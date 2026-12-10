@@ -39,6 +39,7 @@ const AuthCallback = () => {
                 <Loader2 className="h-8 w-8 animate-spin text-zinc-800 dark:text-zinc-200" />
                 <h3 className="font-semibold text-xl">Setting up your account....</h3>
                 <p>You will be redirected automatically.</p>
+                {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- sign-in addresses need a full page load */}
                 <a href="/api/auth/login" className="text-sm text-blue-600 underline dark:text-blue-400">
                     {isError ? "Something went wrong. Sign in again" : "Not moving? Sign in"}
                 </a>

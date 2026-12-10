@@ -11,14 +11,14 @@ import { notFound, redirect } from "next/navigation"
 
 
 interface PageProps {
-    params: {
+    params: Promise<{
         fileid: string
-    }
+    }>
 }
 
 const Page = async ({ params }: PageProps) => {
     //retreive the file id
-    const { fileid } = params
+    const { fileid } = await params
 
 
     const { getUser } = getKindeServerSession()
