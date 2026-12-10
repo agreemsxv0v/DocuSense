@@ -8,7 +8,7 @@ import { extractText, getExtension } from './documents'
 import { embed, EMBEDDING_BATCH } from './gemini'
 import { documentsFromExtractedText } from './ocr'
 import { getIndex } from './pinecone'
-import { needsWholeDocument } from './question'
+import { hasLikelyTypo, needsWholeDocument } from './question'
 
 const TOP_K = 8
 
@@ -257,7 +257,12 @@ export const getContext = async (
   // finding a particular row by meaning works badly, so spreadsheets stay whole
   const hasSpreadsheet = files.some((file) => /\.(csv|xlsx)$/i.test(file.name))
 
-  if (length < SEARCH_FROM || hasSpreadsheet || needsWholeDocument(question)) {
+  if (
+    length < SEARCH_FROM ||
+    hasSpreadsheet ||
+    needsWholeDocument(question) ||
+    hasLikelyTypo(question, wholeText(allDocuments))
+  ) {
     return everything()
   }
 
