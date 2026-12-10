@@ -36,6 +36,8 @@ export const parseRetrieval = (value: string) => {
   const ms = rest.map((part) => /^ms=(\d+)$/.exec(part)?.[1]).find(Boolean)
 
   return {
+    // true when a saved answer was given again
+    ...(rest.includes('cached') && { cached: true }),
     found: readFound(rest.find((part) => part.startsWith('found='))?.slice(6)),
     // how many passages were searched out; 0 when the whole text was read
     parts: method.startsWith('rag:') ? Number(method.slice(4)) || 0 : 0,

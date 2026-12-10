@@ -9,6 +9,8 @@ type StreamResponse = {
     addMessage: () => void,
     /** sends a question that was not typed, such as a suggested one */
     askQuestion: (question: string) => void,
+    /** asks the question of a saved answer again, for a new one */
+    askAgain: (answerId: string) => void,
     /** gives up on the answer that is arriving; the question stays in the chat */
     stopAnswer: () => void,
     message: string,
@@ -27,6 +29,7 @@ type StreamResponse = {
 export const ChatContext = createContext<StreamResponse>({
     addMessage: () => { },
     askQuestion: () => { },
+    askAgain: () => { },
     stopAnswer: () => { },
     message: '',
     setDraft: () => { },
@@ -61,8 +64,10 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
     const { mutate: sendMessage, isLoading: isSending } = useMutation({
         mutationFn: async ({
             message,
+            fresh,
         }: {
             message: string
+            fresh?: boolean
         }) => {
             const response = await fetch('/api/message', {
                 method: 'POST',
@@ -70,6 +75,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                 body: JSON.stringify({
                     ...target,
                     message,
+                    fresh,
                 }),
             })
 
@@ -287,6 +293,16 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
         sendMessage({ message: question })
     }
 
+    const askAgain = (answerId: string) => {
+        if (isSending || !isReady) return
+        const loaded = utils.getFileMessages.getInfiniteData({ ...target, limit: INFINITE_QUERY_LIMIT })
+        // newest first, so the question is the next one of the user's after the answer
+        const messages = loaded?.pages.flatMap((page) => page.messages) ?? []
+        const at = messages.findIndex(({ id }) => id === answerId)
+        const question = at < 0 ? undefined : messages.slice(at + 1).find((m) => m.isUserMessage)
+        if (typeof question?.text === 'string') sendMessage({ message: question.text, fresh: true })
+    }
+
     const stopAnswer = () => abort.current?.abort()
 
     // send the waiting question once the file is ready
@@ -301,6 +317,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
             value={{
                 addMessage,
                 askQuestion,
+                askAgain,
                 stopAnswer,
                 message,
                 setDraft,
