@@ -5,13 +5,23 @@
 import { streamChat } from './gemini'
 import { getContext } from './indexing'
 import { SYSTEM_PROMPT } from './prompt'
-import { needsCalculation } from './question'
+import { needsCalculation, typoNote } from './question'
 import { summarizeExports, verifyExports } from './export'
 import { splitQuotes, verifyQuotes } from './quotes'
 import type { ChatStep } from '@/types/chat'
 
 type StoredFile = { id: string; name: string; url: string; extractedText?: string | null }
 type Message = { text: string; isUserMessage: boolean }
+
+// without it "March 2025 to present" cannot be turned into a length of time
+const today = () =>
+  new Date().toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    // the server's clock is in UTC, which is a day behind for part of the night in India
+    timeZone: 'Asia/Kolkata',
+  })
 
 export const askAboutFiles = async ({
   files,
@@ -36,6 +46,9 @@ export const askAboutFiles = async ({
   onMethod?.(context.parts ? `rag:${context.parts}` : 'full')
   onStep?.('writing')
 
+  // only when everything was read can a word be said to be missing from the document
+  const note = context.isComplete ? typoNote(message, context.text) : ''
+
   // spreadsheets and calculations are worked out by running code
   const canRunCode =
     files.some((file) => /\.(csv|xlsx)$/i.test(file.name)) || needsCalculation(message)
@@ -51,7 +64,7 @@ export const askAboutFiles = async ({
       })),
       {
         role: 'user',
-        text: `${context.isComplete ? 'FULL CONTENT' : 'ONLY SOME PARTS'} OF ${files.map((f) => `"${f.name}"`).join(', ')}:\n\n${context.text}\n\nQUESTION: ${message}`,
+        text: `TODAY IS ${today()}.\n\n${context.isComplete ? 'FULL CONTENT' : 'ONLY SOME PARTS'} OF ${files.map((f) => `"${f.name}"`).join(', ')}:\n\n${context.text}\n\nQUESTION: ${message}${note}`,
       },
     ],
     onComplete: async (answer) => {
