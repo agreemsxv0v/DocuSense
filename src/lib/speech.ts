@@ -31,6 +31,74 @@ export const transcriptOf = (results: ArrayLike<Result>) =>
 export const addSpoken = (typed: string, spoken: string) =>
   [typed.trimEnd(), spoken].filter(Boolean).join(' ')
 
+// a pause this long means the question is finished
+export const PAUSE_MS = 2_000
+// and this long without a first word means nothing is coming
+export const NO_SPEECH_MS = 8_000
+// how long the browser gets to wrap up after being told to stop
+export const CLOSE_MS = 1_000
+
+/**
+ * Listens for one question. Some browsers, iPhone Safari among them, keep the
+ * microphone open long after the speaking has ended, so it is stopped here after
+ * a pause, and given up on if the browser does not answer that either.
+ */
+export const listen = (
+  recognition: Recognition,
+  {
+    onText,
+    onError,
+    onEnd,
+  }: { onText: (text: string) => void; onError: (error: string) => void; onEnd: () => void }
+) => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let heard = ''
+  let isOver = false
+
+  const end = () => {
+    if (isOver) return
+    isOver = true
+    clearTimeout(timer)
+    onEnd()
+  }
+
+  /** Ends at once and ignores anything still on its way. */
+  const cancel = () => {
+    recognition.onresult = recognition.onerror = recognition.onend = null
+    recognition.abort()
+    end()
+  }
+
+  /** Finishes the sentence being heard. */
+  const stop = () => {
+    if (isOver) return
+    clearTimeout(timer)
+    timer = setTimeout(cancel, CLOSE_MS)
+    recognition.stop()
+  }
+
+  const stopAfter = (ms: number) => {
+    clearTimeout(timer)
+    timer = setTimeout(stop, ms)
+  }
+
+  recognition.onresult = (event) => {
+    const text = transcriptOf(event.results)
+    // the same words sent again are not more speaking
+    if (isOver || text === heard) return
+    heard = text
+    onText(text)
+    stopAfter(PAUSE_MS)
+  }
+  recognition.onerror = (event) => onError(event.error)
+  recognition.onend = end
+
+  recognition.start()
+  stopAfter(NO_SPEECH_MS)
+
+  return { stop, cancel }
+}
+
 /** Why it did not work, in words for the user. Null when there is nothing to say. */
 export const speechProblem = (error: string) => {
   // stopped on purpose

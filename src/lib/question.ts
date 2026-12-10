@@ -56,6 +56,8 @@ export const findLikelyTypos = (question: string, text: string) => {
 
   for (const word of split(question)) {
     if (word.length < 4 || EMPTY_WORDS.has(word) || QUESTION_WORDS.has(word)) continue
+    // verbs such as "leading" are ordinary words, however close to "loading"
+    if (/(ing|ed)$/.test(word)) continue
     // a plural or singular of a word in the document is spelled fine
     if (known.has(word) || known.has(`${word}s`) || known.has(word.replace(/s$/, ''))) continue
     // typos rarely change the first letter, while different words often do

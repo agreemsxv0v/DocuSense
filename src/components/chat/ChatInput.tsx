@@ -56,7 +56,7 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                         ) : null}
                         {voice.isListening ? (
                             <p role='status' className='mb-1 text-xs text-red-600 dark:text-red-400'>
-                                Listening... speak your question, then press Send.
+                                Listening... it stops when you pause. Then press Send.
                             </p>
                         ) : null}
                         <div className='relative'>

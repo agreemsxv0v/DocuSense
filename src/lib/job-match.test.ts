@@ -36,7 +36,18 @@ describe('checkMatch', () => {
 
   it('does not count a skill in full when its proof is not in the resume', () => {
     const [item] = checkMatch(reply([{ requirement: 'Django', status: 'met', evidence: 'Expert in Django' }]), resume).requirements
-    expect(item).toEqual({ requirement: 'Django', status: 'partial', evidence: '' })
+    expect(item).toEqual({ requirement: 'Django', isGeneral: false, status: 'partial', evidence: '' })
+  })
+
+  it('lets a skill count for more than a general quality', () => {
+    const result = checkMatch(
+      reply([
+        { requirement: 'Verilog', isGeneral: false, status: 'missing', evidence: '' },
+        { requirement: 'Teamwork', isGeneral: true, status: 'met', evidence: 'REST APIs' },
+      ]),
+      resume
+    )
+    expect(result.score).toBe(20)
   })
 
   it('copes with an empty reply', () => {

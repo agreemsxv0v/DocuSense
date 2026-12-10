@@ -24,6 +24,7 @@ import { DropdownMenuTrigger } from "@radix-ui/react-dropdown-menu";
 import PdfFullscreen from "./PdfFullscreen";
 import { PageJumpContext } from "./PageJump";
 import { nameInQuote } from "@/lib/quotes";
+import { findQuotePieces } from "@/lib/highlight";
 
 pdfjs.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.js`
 
@@ -156,6 +157,31 @@ const PdfRenderer = ({ url, fileName }: PdfRendererProps) => {
         scrollToPage(page)
     }
 
+    // the quote last clicked, highlighted until another one is
+    const highlight = useRef<{ page: number; quote: string; needsScroll: boolean } | null>(null)
+
+    // also run each time a page's text is drawn, as pages come and go while scrolling
+    const paintHighlight = useCallback(() => {
+        if (!scroller) return
+        scroller.querySelectorAll('.quote-highlight').forEach((piece) => piece.classList.remove('quote-highlight'))
+        const wanted = highlight.current
+        if (!wanted) return
+
+        const pieces = Array.from(
+            scroller.querySelectorAll(`[data-page="${wanted.page}"] .textLayer span:not(.markedContent)`)
+        )
+        const found = findQuotePieces(pieces.map((piece) => piece.textContent ?? ''), wanted.quote)
+        found.forEach((i) => pieces[i]!.classList.add('quote-highlight'))
+
+        // once, bring the words up from further down the page
+        const first = pieces[found[0] ?? -1]
+        if (first && wanted.needsScroll) {
+            wanted.needsScroll = false
+            const offset = first.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+            scroller.scrollTop += offset - scroller.clientHeight / 3
+        }
+    }, [scroller])
+
     // a quote in the chat was clicked. This waits until the file has loaded and
     // the viewer is on screen, which on a phone is a moment after the tab changes.
     const { request, done } = useContext(PageJumpContext)
@@ -165,8 +191,11 @@ const PdfRenderer = ({ url, fileName }: PdfRendererProps) => {
         const page = Math.min(Math.max(request.page, 1), numPages)
         showPageNumber(page)
         scrollToPage(page)
+        highlight.current = request.quote ? { page, quote: request.quote, needsScroll: true } : null
+        // for a page already drawn; otherwise it happens when its text appears
+        paintHighlight()
         done()
-    }, [request, numPages, scroller, width, pageWidth, fileName, showPageNumber, scrollToPage, done])
+    }, [request, numPages, scroller, width, pageWidth, fileName, showPageNumber, scrollToPage, paintHighlight, done])
 
     const handlePageSubmit = ({
         page,
@@ -306,6 +335,7 @@ const PdfRenderer = ({ url, fileName }: PdfRendererProps) => {
                                             scale={scale}
                                             rotate={rotate + rotation}
                                             loading={<Spinner />}
+                                            onRenderTextLayerSuccess={paintHighlight}
                                         />
                                     </LazyPage>
                                 )

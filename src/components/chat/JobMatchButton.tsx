@@ -25,8 +25,15 @@ const ICONS: Record<Status, { Icon: typeof CheckCircle2; colour: string; label: 
 /** Paste a job description and see how well the resume fits it. */
 const JobMatchButton = ({ fileId, className }: { fileId: string; className?: string }) => {
     const [job, setJob] = useState('')
+    // a file never changes, so once is enough
+    const { data: isResume } = trpc.isResume.useQuery(
+        { fileId },
+        { staleTime: Infinity, cacheTime: Infinity, refetchOnWindowFocus: false }
+    )
     const { mutate: match, data, error, isLoading, reset } = trpc.matchJob.useMutation()
     const length = job.trim().length
+
+    if (!isResume) return null
 
     return (
         <Dialog>
@@ -108,7 +115,7 @@ const JobMatchButton = ({ fileId, className }: { fileId: string; className?: str
                                     </div>
                                 ) : null}
                                 <p className='text-xs text-zinc-500 dark:text-zinc-400'>
-                                    An AI estimate to guide you, not how an employer will score it. Only add what you have really done.
+                                    Skills and degrees count for more than general qualities. This is an AI estimate to guide you, not how an employer will score it. Please only add what you have really done.
                                 </p>
                             </>
                         )}

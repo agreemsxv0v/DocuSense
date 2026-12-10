@@ -4,6 +4,8 @@ import { createContext } from 'react'
 
 export type PageRequest = {
     page: number
+    /** words to highlight there */
+    quote?: string
     /** which file, in a chat about several */
     fileName?: string
 }
