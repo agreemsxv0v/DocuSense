@@ -1,4 +1,5 @@
 import { db } from '@/db'
+import { asCached, CACHE_LOOKBACK, findCachedAnswer, standsAlone } from '@/lib/answer-cache'
 import { askAboutFiles } from '@/lib/ask'
 import { GeminiError, TIMEOUT_STATUS } from '@/lib/gemini'
 import { isAiConfigured } from '@/lib/indexing'
@@ -27,7 +28,7 @@ export const POST = async (req: NextRequest) => {
 
   if (!userId) return new Response('Please sign in again.', { status: 401 })
 
-  const { fileId, chatId, message } = SendMessageValidator.parse(body)
+  const { fileId, chatId, message, fresh } = SendMessageValidator.parse(body)
 
   const files = chatId
     ? (await db.chat.findFirst({ where: { id: chatId, userId }, include: { files: true } }))?.files
@@ -44,13 +45,13 @@ export const POST = async (req: NextRequest) => {
     })
   }
 
-  const history = (
-    await db.message.findMany({
-      where: conversation,
-      orderBy: { createdAt: 'desc' },
-      take: HISTORY_LENGTH,
-    })
-  ).reverse()
+  const latest = await db.message.findMany({
+    where: conversation,
+    orderBy: { createdAt: 'desc' },
+    take: !fresh && standsAlone(message) ? CACHE_LOOKBACK : HISTORY_LENGTH,
+  })
+  const cached = fresh ? null : findCachedAnswer(message, latest)
+  const history = latest.slice(0, HISTORY_LENGTH).reverse()
 
   const question = await db.message.create({
     data: { text: message, isUserMessage: true, userId, ...conversation },
@@ -74,6 +75,24 @@ export const POST = async (req: NextRequest) => {
         controller.enqueue(encoder.encode(JSON.stringify(event) + '\n'))
 
       try {
+        // asked before: the saved answer is given again, without asking Gemini
+        if (cached) {
+          const method = asCached(cached.retrieval)
+          await db.message.create({
+            data: {
+              text: cached.text,
+              isUserMessage: false,
+              userId,
+              retrieval: withDuration(method, Date.now() - startedAt),
+              ...conversation,
+            },
+          })
+          if (hasLeft) return
+          send({ retrieval: method })
+          send({ text: cached.text })
+          return controller.close()
+        }
+
         send({ step: 'reading' })
 
         const stream = await askAboutFiles({

@@ -6,6 +6,8 @@ export const SendMessageValidator = z
         fileId: z.string().optional(),
         chatId: z.string().optional(),
         message: z.string(),
+        /** work the answer out again, even if it has been asked before */
+        fresh: z.boolean().optional(),
     })
     .refine((body) => Boolean(body.fileId) !== Boolean(body.chatId), {
         message: 'Give either fileId or chatId',

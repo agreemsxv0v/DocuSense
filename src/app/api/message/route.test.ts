@@ -106,6 +106,37 @@ describe('POST /api/message', () => {
     expect(m.deleteMessages).not.toHaveBeenCalled()
   })
 
+  describe('a question asked before', () => {
+    const question = 'How many days of annual leave are there'
+    const earlier = (answer: string) => [
+      { text: answer, isUserMessage: false, retrieval: 'rag:3;ms=5000', createdAt: new Date() },
+      { text: question, isUserMessage: true, retrieval: null, createdAt: new Date() },
+    ]
+
+    it('gets the saved answer without asking Gemini', async () => {
+      m.findMessages.mockResolvedValue(earlier('27 days.'))
+      const list = await events(await ask({ fileId: 'f1', message: `${question}?` }))
+
+      expect(list).toEqual([{ retrieval: 'rag:3;cached' }, { text: '27 days.' }])
+      expect(m.streamChat).not.toHaveBeenCalled()
+      expect(m.getContext).not.toHaveBeenCalled()
+      expect(m.createMessage).toHaveBeenCalledTimes(2)
+      expect(m.createMessage.mock.calls[1]![0].data.retrieval).toMatch(/^rag:3;cached;ms=\d+$/)
+    })
+
+    it('gets a new answer when asked to', async () => {
+      m.findMessages.mockResolvedValue(earlier('27 days.'))
+      m.streamChat.mockImplementation(async ({ onComplete }) => {
+        await onComplete('28 days.')
+        return textStream('28 days.')
+      })
+      const list = await events(await ask({ fileId: 'f1', message: question, fresh: true }))
+
+      expect(list.filter((e) => 'text' in e)).toEqual([{ text: '28 days.' }])
+      expect(m.streamChat).toHaveBeenCalled()
+    })
+  })
+
   describe('quotes', () => {
     const answerWith = (answer: string) =>
       m.streamChat.mockImplementation(async ({ onComplete }) => {

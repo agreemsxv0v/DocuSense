@@ -26,7 +26,7 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
     // asked once and shared by all the messages
     const { data: profile } = trpc.getProfile.useQuery(undefined, { staleTime: Infinity })
 
-    const { isMultiFile } = useContext(ChatContext)
+    const { isMultiFile, askAgain, isSending } = useContext(ChatContext)
 
     // waiting for the answer, or the answer is still arriving
     const isAnswering = message.id === 'loading-message' || message.id === 'ai-response'
@@ -113,7 +113,11 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                     {quoted ? <QuoteNote quotes={quoted.quotes} isMultiFile={isMultiFile} /> : null}
                     {answer?.source ? <SourceNote {...answer.source} isMultiFile={isMultiFile} /> : null}
                     {answer && message.retrieval ? (
-                        <MethodNote retrieval={message.retrieval} isMultiFile={isMultiFile} />
+                        <MethodNote
+                            retrieval={message.retrieval}
+                            isMultiFile={isMultiFile}
+                            onAskAgain={isSending ? undefined : () => askAgain(message.id)}
+                        />
                     ) : null}
                     {message.id !== 'loading-message' ? (
                         <div

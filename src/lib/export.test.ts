@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fileNameFor, splitExports } from './export'
+import { fileNameFor, splitExports, formatSize } from './export'
 
 describe('splitExports', () => {
   it('leaves an ordinary answer alone', () => {
@@ -163,5 +163,13 @@ describe('a file the model did not close', () => {
     const saved = verifyExports('Here.\n[[PDF: Report]]\n# Title\nWorked at CGM.', 'Worked at CGI.')
     const { files } = splitExports(saved)
     expect(files[0]).toMatchObject({ isComplete: true, unverified: ['CGM'] })
+  })
+})
+
+describe('file size', () => {
+  it('is written in the unit that fits', () => {
+    expect(formatSize(900)).toBe('900 B')
+    expect(formatSize(90_000)).toBe('88 KB')
+    expect(formatSize(1_500_000)).toBe('1.4 MB')
   })
 })
