@@ -61,10 +61,13 @@ export const POST = async (req: NextRequest) => {
 
   let hasLeft = false
   let retrieval = 'full'
+  let answer: ReadableStreamDefaultReader<Uint8Array> | undefined
 
   const events = new ReadableStream<Uint8Array>({
+    // the page was closed, or Stop was pressed
     cancel() {
       hasLeft = true
+      answer?.cancel().catch(() => {})
     },
     async start(controller) {
       const send = (event: ChatEvent) =>
@@ -84,6 +87,7 @@ export const POST = async (req: NextRequest) => {
             send({ retrieval: method })
           },
           onAnswer: async (text) => {
+            if (hasLeft) return
             await db.message.create({
               data: {
                 // each quote is marked as found in the document, or not
@@ -97,20 +101,22 @@ export const POST = async (req: NextRequest) => {
           },
         })
 
-        const reader = stream.getReader()
+        if (hasLeft) return void (await stream.cancel())
+        answer = stream.getReader()
         const decoder = new TextDecoder()
         let hasAnswer = false
         for (;;) {
-          const { value, done } = await reader.read()
+          const { value, done } = await answer.read()
           if (done) break
           hasAnswer = true
           send({ text: decoder.decode(value, { stream: true }) })
         }
+        if (hasLeft) return
         // for example when Gemini blocks the reply
         if (!hasAnswer) throw new Error('Gemini returned no text')
       } catch (error) {
         console.error('Chat failed', error)
-        // closing the page is not a failure: the question stays in the chat
+        // leaving or stopping is not a failure: the question stays in the chat
         if (hasLeft) return
         // the page puts it back in the input box, so sending again won't repeat it
         await db.message

@@ -1,4 +1,4 @@
-import { Send } from "lucide-react"
+import { Send, Square } from "lucide-react"
 import { Button } from "../ui/button"
 import { Textarea } from "../ui/textarea"
 import { useContext, useEffect, useRef } from "react"
@@ -10,7 +10,7 @@ interface ChatInputProps {
 
 const ChatInput = ({ isDisabled }: ChatInputProps) => {
 
-    const { addMessage, handleInputChange, isSending, isQueued, message } = useContext(ChatContext);
+    const { addMessage, stopAnswer, handleInputChange, isSending, isQueued, message } = useContext(ChatContext);
 
     const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -27,6 +27,11 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                         {isQueued ? (
                             <p role='status' className='mb-1 text-xs text-blue-600 dark:text-blue-400'>
                                 Your question will be sent as soon as the file is ready.
+                            </p>
+                        ) : null}
+                        {isSending && message.trim() ? (
+                            <p role='status' className='mb-1 text-xs text-blue-600 dark:text-blue-400'>
+                                Still answering. Wait, or press Stop to send this now.
                             </p>
                         ) : null}
                         <div className='relative'>
@@ -55,15 +60,21 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                             />
 
                             <Button
-                                disabled={isSending || isDisabled}
+                                disabled={isDisabled}
                                 className='absolute bottom-[5px] right-[5px] h-8 w-8 p-0'
-                                aria-label='send message'
+                                aria-label={isSending ? 'stop answering' : 'send message'}
+                                title={isSending ? 'Stop' : 'Send'}
                                 onClick={() => {
-                                    addMessage()
+                                    if (isSending) stopAnswer()
+                                    else addMessage()
 
                                     textareaRef.current?.focus()
                                 }}>
-                                <Send className='h-4 w-4' />
+                                {isSending ? (
+                                    <Square className='h-3.5 w-3.5 fill-current' />
+                                ) : (
+                                    <Send className='h-4 w-4' />
+                                )}
                             </Button>
                         </div>
                     </div>
