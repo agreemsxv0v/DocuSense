@@ -19,6 +19,21 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
         if (window.matchMedia('(pointer: fine)').matches) textareaRef.current?.focus()
     }, [])
 
+    // On a phone the keyboard covers half the screen, so it closes once the
+    // question is sent and the answer can be read. With a real keyboard,
+    // stay ready for the next one.
+    const afterSending = () => {
+        if (window.matchMedia('(pointer: coarse)').matches) textareaRef.current?.blur()
+        else textareaRef.current?.focus()
+    }
+
+    const send = () => {
+        // nothing is sent, so leave the keyboard as it is
+        if (!message.trim() || isSending) return
+        addMessage()
+        afterSending()
+    }
+
     return (
         <div className='absolute bottom-0 left-0 w-full'>
             <div className='mx-2 flex flex-row gap-3 md:mx-4 md:last:mb-3'>
@@ -42,17 +57,15 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                 maxRows={4}
                                 onChange={handleInputChange}
                                 value={message}
+                                // labels the Enter key "send" on phone keyboards
+                                {...{ enterKeyHint: 'send' }}
                                 onKeyDown={(e) => {
-                                    // phones have no Shift+Enter: there Enter starts a new line
-                                    // and the button sends
-                                    const isTouch = window.matchMedia('(pointer: coarse)').matches
-                                    if (e.key === 'Enter' && !e.shiftKey && !isTouch) {
+                                    // Enter while picking a suggested word is not "send"
+                                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                                         e.preventDefault()
                                         if (isDisabled) return
 
-                                        addMessage()
-
-                                        textareaRef.current?.focus()
+                                        send()
                                     }
                                 }}
                                 placeholder='Enter your question...'
@@ -65,10 +78,9 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                 aria-label={isSending ? 'stop answering' : 'send message'}
                                 title={isSending ? 'Stop' : 'Send'}
                                 onClick={() => {
-                                    if (isSending) stopAnswer()
-                                    else addMessage()
-
-                                    textareaRef.current?.focus()
+                                    if (!isSending) return send()
+                                    stopAnswer()
+                                    afterSending()
                                 }}>
                                 {isSending ? (
                                     <Square className='h-3.5 w-3.5 fill-current' />
