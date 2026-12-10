@@ -67,7 +67,8 @@ const NEEDS_CALCULATION =
 
 export const needsCalculation = (question: string) => NEEDS_CALCULATION.test(question)
 
+/** True when the question may only make sense after what was said before it. */
+export const isFollowUp = (question: string) => !hasSubject(question) || FOLLOW_UP.test(question)
+
 export const needsWholeDocument = (question: string) =>
-  !hasSubject(question) ||
-  NEEDS_EVERYTHING.test(question) ||
-  FOLLOW_UP.test(question)
+  NEEDS_EVERYTHING.test(question) || isFollowUp(question)

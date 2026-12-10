@@ -5,9 +5,11 @@ const m = vi.hoisted(() => ({
   embed: vi.fn(),
   fetch: vi.fn(),
   upsert: vi.fn(),
+  searchQuestion: vi.fn(),
 }))
 
 vi.mock('./gemini', () => ({ EMBEDDING_BATCH: 20, embed: m.embed }))
+vi.mock('./follow-up', () => ({ searchQuestion: m.searchQuestion }))
 vi.mock('./pinecone', () => ({
   getIndex: async () => ({ fetch: m.fetch, upsert: m.upsert }),
 }))
@@ -105,5 +107,21 @@ describe('getContext with a scanned file', () => {
     expect(text).toContain('scanned images')
     expect(text).toContain('[Page 1]\nTotal 10')
     expect(text).toContain('[Page 3]\nPhone 555')
+  })
+})
+
+describe('getContext with a file too large to read whole', () => {
+  it('searches for what a follow-up question means', async () => {
+    vi.resetAllMocks()
+    m.searchQuestion.mockResolvedValue('Tell me more about the laptop budget')
+    m.embed.mockImplementation(async (texts: string[]) => texts.map(() => [1, 0]))
+    m.fetch.mockResolvedValue({ records: {} })
+    const history = [{ isUserMessage: true, text: 'What is the laptop budget?' }]
+    const file = { id: 'big', name: 'big.txt', url: '', extractedText: 'lorem ipsum dolor. '.repeat(33_000) }
+
+    await getContext([file], 'Tell me more about that', () => {}, history)
+
+    expect(m.searchQuestion).toHaveBeenCalledWith('Tell me more about that', history)
+    expect(m.embed.mock.calls[0]![0]).toEqual(['Tell me more about the laptop budget'])
   })
 })
