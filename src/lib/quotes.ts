@@ -93,6 +93,18 @@ export const verifyQuotes = (answer: string, context: string) => {
   })
 }
 
+/**
+ * The page a checked quote was found on, and its file in a chat about several.
+ * `where` reads "page 3" or "report.pdf, page 3"; files without pages give null.
+ */
+export const quotePage = (where: string) => {
+  const match = where.match(/^(?:(.+), )?page (\d+)$/)
+  return match ? { fileName: match[1], page: Number(match[2]) } : null
+}
+
+/** A file name as it appears in `where`. */
+export const nameInQuote = (fileName: string) => fileName.replace(/[|\]]/g, ' ')
+
 export type Quote = {
   /** pending: written by the model but not checked yet, so it is not shown */
   status: 'ok' | 'no' | 'pending'

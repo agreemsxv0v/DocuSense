@@ -1,9 +1,11 @@
 'use client'
 
 import { FileText } from 'lucide-react'
-import { CSSProperties, useState } from 'react'
+import { CSSProperties, useContext, useEffect, useState } from 'react'
 
 import { getExtension } from '@/lib/documents'
+import { nameInQuote } from '@/lib/quotes'
+import { PageJumpContext } from './PageJump'
 import DocumentViewer from './DocumentViewer'
 import PdfRenderer from './PdfRenderer'
 
@@ -11,6 +13,14 @@ import PdfRenderer from './PdfRenderer'
 const FileTabs = ({ files }: { files: { id: string; name: string }[] }) => {
     const [activeId, setActiveId] = useState(files[0]?.id)
     const file = files.find((f) => f.id === activeId) ?? files[0]
+
+    // a quote from another file opens that file first
+    const { request } = useContext(PageJumpContext)
+    useEffect(() => {
+        const wanted = files.find((f) => nameInQuote(f.name) === request?.fileName)
+        if (wanted) setActiveId(wanted.id)
+    }, [request, files])
+
     if (!file) return null
 
     const extension = getExtension(file.name) ?? 'pdf'
@@ -41,7 +51,7 @@ const FileTabs = ({ files }: { files: { id: string; name: string }[] }) => {
 
             {/* the key makes each file start fresh: page 1, first sheet */}
             {extension === 'pdf' ? (
-                <PdfRenderer key={file.id} url={fileUrl} />
+                <PdfRenderer key={file.id} url={fileUrl} fileName={file.name} />
             ) : (
                 <DocumentViewer key={file.id} url={fileUrl} extension={extension} />
             )}

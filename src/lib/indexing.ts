@@ -156,7 +156,7 @@ const search = async (fileId: string, vector: number[], topK: number) => {
 type StoredFile = { id: string; name: string; url: string; extractedText?: string | null }
 type OnStep = (step: 'opening' | 'searching' | 'preparing') => void
 
-const downloadDocuments = async (file: StoredFile) => {
+export const downloadDocuments = async (file: StoredFile) => {
   // a scanned file was read once on upload, so there is nothing to download
   if (file.extractedText) return documentsFromExtractedText(file.extractedText)
 

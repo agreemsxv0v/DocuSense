@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { splitQuotes, verifyQuotes } from './quotes'
+import { splitQuotes, verifyQuotes, quotePage } from './quotes'
 
 const handbook = `Section 4: Equipment
 
@@ -137,5 +137,16 @@ describe('splitQuotes', () => {
   it('leaves normal text and links alone', () => {
     const text = 'See [the guide](https://example.com) and item [2].'
     expect(splitQuotes(text)).toEqual({ text, quotes: [] })
+  })
+})
+
+describe('quotePage', () => {
+  it('reads the page, and the file in a chat about several', () => {
+    expect(quotePage('page 3')).toEqual({ fileName: undefined, page: 3 })
+    expect(quotePage('Report, final.pdf, page 12')).toEqual({ fileName: 'Report, final.pdf', page: 12 })
+  })
+  it('gives nothing for a file without pages', () => {
+    expect(quotePage('')).toBeNull()
+    expect(quotePage('notes.txt')).toBeNull()
   })
 })

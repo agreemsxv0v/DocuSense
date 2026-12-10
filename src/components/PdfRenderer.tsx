@@ -10,7 +10,7 @@ import { useToast } from "./ui/use-toast";
 import { useDebouncedValue, useElementSize } from '@mantine/hooks'
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-import { ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useForm } from 'react-hook-form'
 import { z } from "zod";
@@ -22,6 +22,8 @@ import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "./ui/dropdown-menu";
 import { DropdownMenuTrigger } from "@radix-ui/react-dropdown-menu";
 import PdfFullscreen from "./PdfFullscreen";
+import { PageJumpContext } from "./PageJump";
+import { nameInQuote } from "@/lib/quotes";
 
 pdfjs.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.js`
 
@@ -29,6 +31,8 @@ const ZOOM_LEVELS = [0.5, 0.75, 1, 1.25, 1.5]
 
 interface PdfRendererProps {
     url: string
+    /** needed only where several files can be shown */
+    fileName?: string
 }
 
 // how far outside the visible area pages are still drawn
@@ -70,7 +74,7 @@ const Spinner = () => (
     </div>
 )
 
-const PdfRenderer = ({ url }: PdfRendererProps) => {
+const PdfRenderer = ({ url, fileName }: PdfRendererProps) => {
 
     const { toast } = useToast()
 
@@ -151,6 +155,18 @@ const PdfRenderer = ({ url }: PdfRendererProps) => {
         showPageNumber(page)
         scrollToPage(page)
     }
+
+    // a quote in the chat was clicked. This waits until the file has loaded and
+    // the viewer is on screen, which on a phone is a moment after the tab changes.
+    const { request, done } = useContext(PageJumpContext)
+    useEffect(() => {
+        if (!request || !numPages || !scroller || !width || !pageWidth) return
+        if (request.fileName && (!fileName || nameInQuote(fileName) !== request.fileName)) return
+        const page = Math.min(Math.max(request.page, 1), numPages)
+        showPageNumber(page)
+        scrollToPage(page)
+        done()
+    }, [request, numPages, scroller, width, pageWidth, fileName, showPageNumber, scrollToPage, done])
 
     const handlePageSubmit = ({
         page,
