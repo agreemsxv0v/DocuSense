@@ -87,6 +87,7 @@ const PLAIN_WORDS = new Set(
   `about action actions address amount amounts answer answers area article available average basic benefit benefits
   budget category change changes city company contact contents context cost costs country date dates department
   description detail details document documents duration education email employee employees end example experience
+  expertise
   extra fact facts feature features file files final first following general group health history important index
   information item items key language languages last list location main manager member members month months name
   names note notes number numbers option options order orders overview page pages part parts payment people period

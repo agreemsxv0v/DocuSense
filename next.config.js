@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+    // hides the round Next.js badge that appears while developing
+    devIndicators: false,
     async redirects() {
         return [
             {
