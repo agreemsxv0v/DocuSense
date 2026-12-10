@@ -12,6 +12,8 @@ type StreamResponse = {
     /** gives up on the answer that is arriving; the question stays in the chat */
     stopAnswer: () => void,
     message: string,
+    /** puts text in the question box, such as what was spoken */
+    setDraft: (text: string) => void,
     handleInputChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => void,
     isLoading: boolean,
     isQueued: boolean,
@@ -27,6 +29,7 @@ export const ChatContext = createContext<StreamResponse>({
     askQuestion: () => { },
     stopAnswer: () => { },
     message: '',
+    setDraft: () => { },
     handleInputChange: () => { },
     isLoading: false,
     isQueued: false,
@@ -262,13 +265,15 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
         },
     })
 
-    const handleInputChange = (
-        e: React.ChangeEvent<HTMLTextAreaElement>
-    ) => {
-        setMessage(e.target.value)
+    const setDraft = (text: string) => {
+        setMessage(text)
         // editing a waiting question takes it out of the queue
         setIsQueued(false)
     }
+
+    const handleInputChange = (
+        e: React.ChangeEvent<HTMLTextAreaElement>
+    ) => setDraft(e.target.value)
 
     const addMessage = () => {
         // one answer at a time: a second one would overwrite the one still arriving
@@ -298,6 +303,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                 askQuestion,
                 stopAnswer,
                 message,
+                setDraft,
                 handleInputChange,
                 isLoading,
                 isQueued,

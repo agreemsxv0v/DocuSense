@@ -5,10 +5,14 @@ import Skeleton from "react-loading-skeleton"
 import Message from "./Message"
 import AnswerProgress from "./AnswerProgress"
 import SuggestedQuestions from "./SuggestedQuestions"
+import ClearChatButton from "./ClearChatButton"
+import JobMatchButton from "./JobMatchButton"
 import { useContext, useEffect, useRef } from "react"
 import { ChatContext } from "./ChatContext"
 import { useIntersection } from '@mantine/hooks'
 import type { ChatTarget } from "@/types/chat"
+
+const TOOL_BUTTON = 'flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow-sm backdrop-blur dark:border-zinc-700 dark:bg-zinc-900/90 dark:text-zinc-300'
 
 interface MessagesProps {
     target: ChatTarget
@@ -64,6 +68,13 @@ const Messages = ({ target }: MessagesProps) => {
     }, [entry, fetchNextPage])
 
     return (
+        <>
+        <div className='absolute right-3 top-2 z-10 flex gap-2'>
+            {/* a resume is a single file */}
+            {'fileId' in target ? <JobMatchButton fileId={target.fileId} className={`${TOOL_BUTTON} hover:text-blue-600 dark:hover:text-blue-400`} /> : null}
+            {/* not while an answer is arriving, as it would be saved after the clearing */}
+            {messages?.length && !isSending ? <ClearChatButton target={target} className={TOOL_BUTTON} /> : null}
+        </div>
         <div ref={listRef} className='flex max-h-[calc(100dvh-3.5rem-2.75rem-5rem)] lg:max-h-[calc(100vh-3.5rem-5rem)] border-zinc-200 dark:border-zinc-800 flex-1 flex-col-reverse gap-3 p-2 sm:gap-4 sm:p-3 overflow-y-auto scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch'>
             {combinedMessages && combinedMessages.length > 0 ? (
                 combinedMessages.map((message, i) => {
@@ -108,6 +119,7 @@ const Messages = ({ target }: MessagesProps) => {
                 </div>
             )}
         </div>
+        </>
     )
 
 
