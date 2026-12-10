@@ -43,7 +43,8 @@ export const splitExports = (answer: string): { text: string; files: ExportFile[
       kind,
       title: open[2]!.trim() || DEFAULT_TITLES[kind],
       body: body.replace(/^\s*\n/, '').trimEnd(),
-      isComplete: Boolean(close),
+      // rows of a spreadsheet are filled in once the whole answer has arrived
+      isComplete: Boolean(close) && !body.includes('[[ROWS:'),
       unverified: close ? close[1]!.split('|').filter(Boolean) : [],
     })
     rest = close ? rest.slice(close.index + close[0].length) : ''
@@ -166,12 +167,17 @@ const WHOLE_BLOCK = /(\[\[(PDF|CSV):([^\]\n]*)\]\])([\s\S]*?)\[\[\/\2((?:\|[^\]|
 /** Notes in each finished file which of its names and numbers are not in the document. */
 export const verifyExports = (answer: string, source: string, question = '') =>
   closeOpenBlock(answer).replace(WHOLE_BLOCK, (_all, open: string, kind: string, title: string, body: string) => {
-    const missing = findUnverified(`${title}\n${body}`, source, question)
+    // a line asking for spreadsheet rows is not part of the file
+    const written = body.replace(/^[ \t]*\[\[ROWS:.*$/gm, '')
+    const missing = findUnverified(`${title}\n${written}`, source, question)
     return `${open}${body}[[/${kind}${missing.map((term) => `|${term}`).join('')}]]`
   })
 
 /** A file whose closing marker the model forgot gets one, so it still becomes a download. */
 export const closeOpenBlock = (answer: string) => {
   const last = splitExports(answer).files.at(-1)
-  return last && !last.isComplete ? `${answer.trimEnd()}\n[[/${last.kind.toUpperCase()}]]` : answer
+  if (!last) return answer
+  const kind = last.kind.toUpperCase()
+  const block = answer.slice(answer.toUpperCase().lastIndexOf(`[[${kind}:`))
+  return block.toUpperCase().includes(`[[/${kind}`) ? answer : `${answer.trimEnd()}\n[[/${kind}]]`
 }

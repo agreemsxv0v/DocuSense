@@ -196,12 +196,16 @@ export const makePdf = async ({ title, markdown, source, date = new Date() }: Pd
       (weight) => (weight / total) * (textWidth - columns * minimum) + minimum
     )
 
+    const wrapRow = (row: string[], font: PDFFont) =>
+      widths.map((width, c) => wrapText(drawable(row[c] ?? '', font), font, size, width - pad * 2))
+    const heightOf = (wrapped: string[][]) =>
+      Math.max(...wrapped.map((lines) => lines.length), 1) * size * LINE + pad * 2
+    const rowHeight = (row: string[]) => heightOf(wrapRow(row, regular))
+
     const drawRow = (row: string[], isHeader: boolean) => {
       const font = isHeader ? bold : regular
-      const wrapped = widths.map((width, c) =>
-        wrapText(drawable(row[c] ?? '', font), font, size, width - pad * 2)
-      )
-      const height = Math.max(...wrapped.map((lines) => lines.length), 1) * size * LINE + pad * 2
+      const wrapped = wrapRow(row, font)
+      const height = heightOf(wrapped)
       ensure(height)
 
       let x = MARGIN
@@ -221,7 +225,15 @@ export const makePdf = async ({ title, markdown, source, date = new Date() }: Pd
       y -= height
     }
 
-    rows.forEach((row, r) => drawRow(row, r === 0))
+    rows.forEach((row, r) => {
+      const isOnNewPage = r > 0 && y - rowHeight(row) < MARGIN
+      if (isOnNewPage) {
+        // a long table repeats its titles on every page
+        newPage()
+        drawRow(rows[0]!, true)
+      }
+      drawRow(row, r === 0)
+    })
     y -= 8
   }
 

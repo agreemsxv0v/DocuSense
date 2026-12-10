@@ -98,3 +98,32 @@ describe('waiting for Gemini', () => {
     expect(text).toBe('ab')
   })
 })
+
+describe('a reply that is cut off', () => {
+  beforeEach(() => vi.stubEnv('GEMINI_API_KEY', 'key'))
+  afterEach(() => vi.unstubAllGlobals())
+
+  const run = async (...events: object[]) => {
+    const body = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('')
+    vi.stubGlobal('fetch', async () => new Response(body, { status: 200 }))
+    const onComplete = vi.fn(async (_answer: string, _isCutOff: boolean) => {})
+    const reader = (await streamChat({ system: 's', turns: [], onComplete })).getReader()
+    while (!(await reader.read()).done) {}
+    return onComplete.mock.calls[0]
+  }
+  const piece = (text: string, finishReason?: string) => ({
+    candidates: [{ content: { parts: [{ text }] }, finishReason }],
+  })
+
+  it('is whole when the model says it finished', async () => {
+    expect(await run(piece('Hello '), piece('there', 'STOP'))).toEqual(['Hello there', false])
+  })
+
+  it('is cut off when an overload error arrives in the middle', async () => {
+    expect(await run(piece('Hello '), { error: { code: 503 } })).toEqual(['Hello ', true])
+  })
+
+  it('is cut off when the model ran out of room', async () => {
+    expect(await run(piece('Hello ', 'MAX_TOKENS'))).toEqual(['Hello ', true])
+  })
+})

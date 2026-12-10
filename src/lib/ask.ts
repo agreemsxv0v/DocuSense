@@ -6,7 +6,10 @@ import { streamChat } from './gemini'
 import { getContext } from './indexing'
 import { SYSTEM_PROMPT } from './prompt'
 import { needsCalculation, typoNote } from './question'
-import { summarizeExports, verifyExports } from './export'
+import { withFound } from './retrieval'
+import { closeOpenBlock, summarizeExports, verifyExports } from './export'
+import { getExtension, readSheets } from './documents'
+import { fillRows, hasRowsRequest, ROWS_INSTRUCTION } from './table-rows'
 import { splitQuotes, verifyQuotes } from './quotes'
 import type { ChatStep } from '@/types/chat'
 
@@ -23,6 +26,25 @@ export const today = () =>
     timeZone: 'Asia/Kolkata',
   })
 
+const CUT_OFF_NOTE =
+  '**This reply was cut off before it finished, so part of it is missing. Please ask again.**'
+
+// words that suggest a file is wanted
+const WANTS_FILE = /\b(pdf|csv|file|download|export|excel|xlsx|spreadsheet|sheet|report)\b/i
+
+const isSpreadsheet = (file: StoredFile) => /\.(csv|xlsx)$/i.test(file.name)
+
+/** The rows of every spreadsheet among the files. */
+const loadSpreadsheets = (files: StoredFile[]) =>
+  Promise.all(
+    files.filter(isSpreadsheet).map(async (file) => {
+      const response = await fetch(file.url)
+      if (!response.ok) throw new Error(`Download failed (${response.status})`)
+      const extension = getExtension(file.name) as 'csv' | 'xlsx'
+      return { name: file.name, sheets: await readSheets(await response.blob(), extension) }
+    })
+  )
+
 export const askAboutFiles = async ({
   files,
   message,
@@ -36,22 +58,26 @@ export const askAboutFiles = async ({
   /** earlier messages of the conversation, oldest first */
   history?: Message[]
   onStep?: (step: ChatStep) => void
-  /** "full", or "rag:8" when 8 passages were searched out */
+  /** "full", or "rag:8;found=..." when 8 passages were searched out */
   onMethod?: (method: string) => void
   /** the whole answer, with its quotes marked as found or not found */
   onAnswer?: (text: string) => Promise<void>
 }) => {
   const context = await getContext(files, message, (step) => onStep?.(step), history)
 
-  onMethod?.(context.parts ? `rag:${context.parts}` : 'full')
+  onMethod?.(context.parts ? withFound(`rag:${context.parts}`, context.found) : 'full')
   onStep?.('writing')
 
   // only when everything was read can a word be said to be missing from the document
   const note = context.isComplete ? typoNote(message, context.text) : ''
 
+  const hasSpreadsheet = files.some(isSpreadsheet)
   // spreadsheets and calculations are worked out by running code
-  const canRunCode =
-    files.some((file) => /\.(csv|xlsx)$/i.test(file.name)) || needsCalculation(message)
+  const canRunCode = hasSpreadsheet || needsCalculation(message)
+
+  const lastQuestion = history.filter((msg) => msg.isUserMessage).at(-1)?.text ?? ''
+  const rowsNote =
+    hasSpreadsheet && WANTS_FILE.test(`${message} ${lastQuestion}`) ? ROWS_INSTRUCTION : ''
 
   return streamChat({
     canRunCode,
@@ -64,11 +90,18 @@ export const askAboutFiles = async ({
       })),
       {
         role: 'user',
-        text: `TODAY IS ${today()}.\n\n${context.isComplete ? 'FULL CONTENT' : 'ONLY SOME PARTS'} OF ${files.map((f) => `"${f.name}"`).join(', ')}:\n\n${context.text}\n\nQUESTION: ${message}${note}`,
+        text: `TODAY IS ${today()}.\n\n${context.isComplete ? 'FULL CONTENT' : 'ONLY SOME PARTS'} OF ${files.map((f) => `"${f.name}"`).join(', ')}:\n\n${context.text}\n\nQUESTION: ${message}${note}${rowsNote}`,
       },
     ],
-    onComplete: async (answer) => {
-      await onAnswer?.(verifyExports(verifyQuotes(answer, context.text), context.text, message))
+    onComplete: async (answer, isCutOff) => {
+      let checked = verifyExports(
+        verifyQuotes(isCutOff ? closeOpenBlock(answer) : answer, context.text),
+        context.text,
+        message
+      )
+      if (hasRowsRequest(checked)) checked = fillRows(checked, await loadSpreadsheets(files))
+      // saying so beats passing half an answer off as the whole one
+      await onAnswer?.(isCutOff ? `${checked}\n\n${CUT_OFF_NOTE}` : checked)
     },
   })
 }

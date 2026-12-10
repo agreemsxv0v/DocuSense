@@ -6,8 +6,9 @@ export type Source = {
     search?: string
 }
 
-// the model starts each answer with a line such as [[SOURCE: general | palindrome number]]
-const TAG = /^\s*\[\[SOURCE:\s*(document|mixed|general)\s*(?:\|([^\]\n]*))?\]\]\s*/i
+// the model starts each answer with a line such as [[SOURCE: general | palindrome number]],
+// though sometimes it writes a sentence first
+const TAG = /(?<=^|\n)[ \t]*\[\[SOURCE:\s*(document|mixed|general)\s*(?:\|([^\]\n]*))?\]\]\s*/i
 
 /** Separates the source line from the answer itself. */
 export const splitSource = (answer: string): { text: string; source?: Source } => {
@@ -17,11 +18,11 @@ export const splitSource = (answer: string): { text: string; source?: Source } =
         // hide a source line that is still arriving
         const isPartial = /^\s*\[(\[[^\]\n]*\]?)?$/.test(answer)
         // or one the model wrote in some other form
-        return { text: isPartial ? '' : answer.replace(/^\s*\[\[SOURCE:[^\]\n]*\]\]\s*/i, '') }
+        return { text: isPartial ? '' : answer.replace(/(?<=^|\n)[ \t]*\[\[SOURCE:[^\]\n]*\]\]\s*/i, '') }
     }
 
     return {
-        text: answer.slice(match[0].length),
+        text: (answer.slice(0, match.index) + answer.slice(match.index! + match[0].length)).replace(/^\s+/, ''),
         source: {
             from: match[1]!.toLowerCase() as Source['from'],
             search: match[2]?.trim() || undefined,
