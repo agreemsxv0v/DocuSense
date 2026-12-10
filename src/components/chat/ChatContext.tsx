@@ -7,6 +7,8 @@ import type { ChatEvent, ChatStep, ChatTarget } from "@/types/chat";
 
 type StreamResponse = {
     addMessage: () => void,
+    /** gives up on the answer that is arriving; the question stays in the chat */
+    stopAnswer: () => void,
     message: string,
     handleInputChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => void,
     isLoading: boolean,
@@ -20,6 +22,7 @@ type StreamResponse = {
 
 export const ChatContext = createContext<StreamResponse>({
     addMessage: () => { },
+    stopAnswer: () => { },
     message: '',
     handleInputChange: () => { },
     isLoading: false,
@@ -47,6 +50,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
 
     const { toast } = useToast()
     const backupMessage = useRef('');
+    const abort = useRef<AbortController>();
 
     const { mutate: sendMessage, isLoading: isSending } = useMutation({
         mutationFn: async ({
@@ -56,6 +60,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
         }) => {
             const response = await fetch('/api/message', {
                 method: 'POST',
+                signal: abort.current?.signal,
                 body: JSON.stringify({
                     ...target,
                     message,
@@ -162,6 +167,8 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
 
         onMutate: async ({ message }) => {
             backupMessage.current = message
+            // made here, so that Stop works from the first moment
+            abort.current = new AbortController()
             setMessage('')
 
             // step 1
@@ -208,6 +215,22 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
             return { questionId }
         },
         onError: (error, __, context) => {
+            // stopping was asked for: drop the half answer and leave the question
+            if (abort.current?.signal.aborted) {
+                utils.getFileMessages.setInfiniteData(
+                    { ...target, limit: INFINITE_QUERY_LIMIT },
+                    (old) =>
+                        old && {
+                            ...old,
+                            pages: old.pages.map((page) => ({
+                                ...page,
+                                messages: page.messages.filter(({ id }) => id !== 'ai-response'),
+                            })),
+                        }
+                )
+                return
+            }
+
             toast({
                 title: 'No answer this time',
                 description: (error as Error).message.slice(0, 200),
@@ -251,6 +274,8 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
         sendMessage({ message })
     }
 
+    const stopAnswer = () => abort.current?.abort()
+
     // send the waiting question once the file is ready
     useEffect(() => {
         if (!isReady || !isQueued) return
@@ -262,6 +287,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
         <ChatContext.Provider
             value={{
                 addMessage,
+                stopAnswer,
                 message,
                 handleInputChange,
                 isLoading,

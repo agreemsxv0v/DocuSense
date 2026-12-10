@@ -139,8 +139,14 @@ export const streamChat = async ({
   const encoder = new TextEncoder()
   let buffer = ''
   let answer = ''
+  let isCancelled = false
 
   return new ReadableStream<Uint8Array>({
+    // nobody wants the rest, for example after Stop: hang up on Gemini
+    cancel() {
+      isCancelled = true
+      return reader.cancel()
+    },
     async pull(controller) {
       // keep reading until there is text to send: pull is not called again otherwise
       let sent = false
@@ -158,6 +164,8 @@ export const streamChat = async ({
             }, ANSWER_WAIT_MS)
           }),
         ]).finally(() => clearTimeout(timer))
+        // cancelling ends the read like a finished answer would; this one is not finished
+        if (isCancelled) return
         buffer += done ? '\n' : decoder.decode(value, { stream: true })
 
         const lines = buffer.split('\n')

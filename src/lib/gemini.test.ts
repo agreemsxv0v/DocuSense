@@ -55,6 +55,29 @@ describe('waiting for Gemini', () => {
     expect(error.status).toBe(TIMEOUT_STATUS)
   })
 
+  it('hangs up when the answer is cancelled, and does not count it as complete', async () => {
+    const hungUp = vi.fn()
+    let hasSent = false
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (hasSent) return new Promise(() => {})
+        hasSent = true
+        controller.enqueue(sse('Hello'))
+      },
+      cancel: hungUp,
+    })
+    vi.stubGlobal('fetch', async () => new Response(body, { status: 200 }))
+    const onComplete = vi.fn(async () => {})
+
+    const reader = (await streamChat({ ...options, onComplete })).getReader()
+    await reader.read()
+    await reader.cancel()
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(hungUp).toHaveBeenCalled()
+    expect(onComplete).not.toHaveBeenCalled()
+  })
+
   it('does not cut an answer that keeps arriving', async () => {
     const chunks = [sse('a'), sse('b')]
     const body = new ReadableStream<Uint8Array>({

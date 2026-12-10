@@ -229,6 +229,36 @@ describe('POST /api/message', () => {
     expect(m.deleteMessages).not.toHaveBeenCalled()
   })
 
+  it('cancels the answer, and saves none of it, when Stop is pressed', async () => {
+    const cancelled = vi.fn()
+    let complete!: (text: string) => Promise<void>
+    m.streamChat.mockImplementation(async ({ onComplete }) => {
+      complete = onComplete
+      let hasSent = false
+      return new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (hasSent) return new Promise(() => {}) // still writing
+          hasSent = true
+          controller.enqueue(new TextEncoder().encode('Half an '))
+        },
+        cancel: cancelled,
+      })
+    })
+
+    const reader = (await ask()).body!.getReader()
+    let received = ''
+    while (!received.includes('Half an')) received += new TextDecoder().decode((await reader.read()).value)
+    await reader.cancel()
+    await complete('Half an answer')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(cancelled).toHaveBeenCalled()
+    // only the question was saved, and it stays
+    expect(m.createMessage).toHaveBeenCalledTimes(1)
+    expect(m.deleteMessages).not.toHaveBeenCalled()
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
   it('reads a multi-file chat only for its owner', async () => {
     m.findChat.mockResolvedValue({ files: [{ id: 'f1', name: 'a.pdf', url: 'x' }, { id: 'f2', name: 'b.pdf', url: 'y' }] })
     m.streamChat.mockResolvedValue(textStream('ok'))
