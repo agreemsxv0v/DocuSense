@@ -34,7 +34,7 @@ vi.mock('@/db', () => ({
     },
   },
 }))
-vi.mock('@/lib/gemini', () => ({ GeminiError: m.GeminiError, streamChat: m.streamChat }))
+vi.mock('@/lib/gemini', () => ({ GeminiError: m.GeminiError, TIMEOUT_STATUS: 504, streamChat: m.streamChat }))
 vi.mock('@/lib/indexing', () => ({ getContext: m.getContext, isAiConfigured: m.isAiConfigured }))
 
 import { POST } from './route'
@@ -177,6 +177,14 @@ describe('POST /api/message', () => {
     expect(m.deleteMessages).toHaveBeenCalled()
   })
 
+  it('says so when Gemini does not answer in time, and gives the question back', async () => {
+    m.streamChat.mockRejectedValue(new m.GeminiError('slow', 504))
+
+    const list = await events(await ask())
+    expect(list.at(-1).error).toMatch(/did not answer in time/)
+    expect(m.deleteMessages).toHaveBeenCalled()
+  })
+
   describe('running code for calculations', () => {
     const codeAllowed = async (fileName: string, message: string) => {
       m.findFiles.mockResolvedValue([{ id: 'f1', name: fileName, url: 'http://x' }])
@@ -219,6 +227,36 @@ describe('POST /api/message', () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
 
     expect(m.deleteMessages).not.toHaveBeenCalled()
+  })
+
+  it('cancels the answer, and saves none of it, when Stop is pressed', async () => {
+    const cancelled = vi.fn()
+    let complete!: (text: string) => Promise<void>
+    m.streamChat.mockImplementation(async ({ onComplete }) => {
+      complete = onComplete
+      let hasSent = false
+      return new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (hasSent) return new Promise(() => {}) // still writing
+          hasSent = true
+          controller.enqueue(new TextEncoder().encode('Half an '))
+        },
+        cancel: cancelled,
+      })
+    })
+
+    const reader = (await ask()).body!.getReader()
+    let received = ''
+    while (!received.includes('Half an')) received += new TextDecoder().decode((await reader.read()).value)
+    await reader.cancel()
+    await complete('Half an answer')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(cancelled).toHaveBeenCalled()
+    // only the question was saved, and it stays
+    expect(m.createMessage).toHaveBeenCalledTimes(1)
+    expect(m.deleteMessages).not.toHaveBeenCalled()
+    expect(console.error).not.toHaveBeenCalled()
   })
 
   it('reads a multi-file chat only for its owner', async () => {

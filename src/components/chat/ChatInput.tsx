@@ -1,4 +1,4 @@
-import { Send } from "lucide-react"
+import { Send, Square } from "lucide-react"
 import { Button } from "../ui/button"
 import { Textarea } from "../ui/textarea"
 import { useContext, useEffect, useRef } from "react"
@@ -10,7 +10,7 @@ interface ChatInputProps {
 
 const ChatInput = ({ isDisabled }: ChatInputProps) => {
 
-    const { addMessage, handleInputChange, isSending, isQueued, message } = useContext(ChatContext);
+    const { addMessage, stopAnswer, handleInputChange, isSending, isQueued, message } = useContext(ChatContext);
 
     const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -18,6 +18,21 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
     useEffect(() => {
         if (window.matchMedia('(pointer: fine)').matches) textareaRef.current?.focus()
     }, [])
+
+    // On a phone the keyboard covers half the screen, so it closes once the
+    // question is sent and the answer can be read. With a real keyboard,
+    // stay ready for the next one.
+    const afterSending = () => {
+        if (window.matchMedia('(pointer: coarse)').matches) textareaRef.current?.blur()
+        else textareaRef.current?.focus()
+    }
+
+    const send = () => {
+        // nothing is sent, so leave the keyboard as it is
+        if (!message.trim() || isSending) return
+        addMessage()
+        afterSending()
+    }
 
     return (
         <div className='absolute bottom-0 left-0 w-full'>
@@ -27,6 +42,11 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                         {isQueued ? (
                             <p role='status' className='mb-1 text-xs text-blue-600 dark:text-blue-400'>
                                 Your question will be sent as soon as the file is ready.
+                            </p>
+                        ) : null}
+                        {isSending && message.trim() ? (
+                            <p role='status' className='mb-1 text-xs text-blue-600 dark:text-blue-400'>
+                                Still answering. Wait, or press Stop to send this now.
                             </p>
                         ) : null}
                         <div className='relative'>
@@ -41,13 +61,12 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                     // phones have no Shift+Enter: there Enter starts a new line
                                     // and the button sends
                                     const isTouch = window.matchMedia('(pointer: coarse)').matches
-                                    if (e.key === 'Enter' && !e.shiftKey && !isTouch) {
+                                    // Enter while picking a suggested word is not "send"
+                                    if (e.key === 'Enter' && !e.shiftKey && !isTouch && !e.nativeEvent.isComposing) {
                                         e.preventDefault()
                                         if (isDisabled) return
 
-                                        addMessage()
-
-                                        textareaRef.current?.focus()
+                                        send()
                                     }
                                 }}
                                 placeholder='Enter your question...'
@@ -55,15 +74,20 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                             />
 
                             <Button
-                                disabled={isSending || isDisabled}
+                                disabled={isDisabled}
                                 className='absolute bottom-[5px] right-[5px] h-8 w-8 p-0'
-                                aria-label='send message'
+                                aria-label={isSending ? 'stop answering' : 'send message'}
+                                title={isSending ? 'Stop' : 'Send'}
                                 onClick={() => {
-                                    addMessage()
-
-                                    textareaRef.current?.focus()
+                                    if (!isSending) return send()
+                                    stopAnswer()
+                                    afterSending()
                                 }}>
-                                <Send className='h-4 w-4' />
+                                {isSending ? (
+                                    <Square className='h-3.5 w-3.5 fill-current' />
+                                ) : (
+                                    <Send className='h-4 w-4' />
+                                )}
                             </Button>
                         </div>
                     </div>

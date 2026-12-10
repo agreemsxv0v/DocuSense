@@ -105,7 +105,10 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                     ) : (
                         message.text
                     )}
-                    {exported?.files.map((file, i) => <ExportButton key={i} file={file} isMultiFile={isMultiFile} />)}
+                    {exported?.files.map((file, i) => (
+                        // a block still open once the answer is complete is used as it is
+                        <ExportButton key={i} file={{ ...file, isComplete: file.isComplete || !isAnswering }} isMultiFile={isMultiFile} />
+                    ))}
                     {quoted ? <QuoteNote quotes={quoted.quotes} isMultiFile={isMultiFile} /> : null}
                     {answer?.source ? <SourceNote {...answer.source} isMultiFile={isMultiFile} /> : null}
                     {answer && message.retrieval ? (

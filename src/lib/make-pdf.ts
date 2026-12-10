@@ -114,7 +114,9 @@ export const wrapText = (text: string, font: PDFFont, size: number, width: numbe
     current = ''
 
     let piece = word
-    while (!fits(piece)) {
+    // a single character that is wider than the line is kept as it is: cutting it
+    // further would never end
+    while (piece.length > 1 && !fits(piece)) {
       let cut = piece.length - 1
       while (cut > 1 && !fits(piece.slice(0, cut))) cut--
       lines.push(piece.slice(0, cut))
@@ -188,7 +190,11 @@ export const makePdf = async ({ title, markdown, source, date = new Date() }: Pd
       Math.min(40, Math.max(6, ...rows.map((row) => (row[c] ?? '').length)))
     )
     const total = weights.reduce((a, b) => a + b, 0)
-    const widths = weights.map((weight) => (weight / total) * textWidth)
+    // every column keeps room for a few letters, however long the other cells are
+    const minimum = 40
+    const widths = weights.map(
+      (weight) => (weight / total) * (textWidth - columns * minimum) + minimum
+    )
 
     const drawRow = (row: string[], isHeader: boolean) => {
       const font = isHeader ? bold : regular
