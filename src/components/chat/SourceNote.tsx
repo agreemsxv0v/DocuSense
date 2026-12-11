@@ -1,4 +1,5 @@
 import { ExternalLink, FileText, Globe } from 'lucide-react'
+import { removeCitations } from '@/lib/citations'
 
 export type Source = {
     from: 'document' | 'mixed' | 'general'
@@ -11,7 +12,9 @@ export type Source = {
 const TAG = /(?<=^|\n)[ \t]*\[\[SOURCE:\s*(document|mixed|general)\s*(?:\|([^\]\n]*))?\]\]\s*/i
 
 /** Separates the source line from the answer itself. */
-export const splitSource = (answer: string): { text: string; source?: Source } => {
+export const splitSource = (raw: string): { text: string; source?: Source } => {
+    // also hides them in answers saved earlier
+    const answer = removeCitations(raw)
     const match = answer.match(TAG)
 
     if (!match) {

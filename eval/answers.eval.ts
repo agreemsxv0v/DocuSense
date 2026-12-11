@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { CASES, type Case } from './cases'
 import { askAboutFiles } from '@/lib/ask'
+import { latestAttempt } from '@/lib/restart'
 import { GeminiError } from '@/lib/gemini'
 import { indexDocuments, indexingPlan, loadDocuments } from '@/lib/indexing'
 import { countPdfPages, documentsFromPages, looksScanned, PAGE_BREAK, transcribePdf } from '@/lib/ocr'
@@ -83,7 +84,7 @@ const ask = async (test: Case) => {
         if (done) break
         streamed += new TextDecoder().decode(value)
       }
-      return { text: saved || streamed, method }
+      return { text: saved || latestAttempt(streamed), method }
     } catch (error) {
       const isLimit = error instanceof GeminiError && error.status === 429
       if (!isLimit || attempt >= 4) throw error

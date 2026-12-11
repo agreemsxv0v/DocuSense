@@ -7,6 +7,7 @@ import type { ChatEvent, ChatStep, ChatTarget } from "@/types/chat";
 import type { ModelChoice } from "@/lib/models";
 import { useModelChoice } from "../useModelChoice";
 import { takeQuestion } from "@/lib/pending-question";
+import { latestAttempt } from "@/lib/restart";
 
 type StreamResponse = {
     addMessage: () => void,
@@ -126,7 +127,8 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                         continue
                     }
 
-                    accResponse += event.text
+                    // an answer that broke off is started again from the top
+                    accResponse = latestAttempt(accResponse + event.text)
                     setIsLoading(false)
 
                     // append chunk to the actual message
