@@ -4,6 +4,7 @@ import { trpc } from "../_trpc/client"
 import { Loader2 } from "lucide-react"
 import { Suspense } from "react"
 import { afterSignIn } from "@/lib/redirect"
+import { shouldReturnToChat } from "@/lib/pending-question"
 
 const AuthCallback = () => {
     const router = useRouter()
@@ -18,7 +19,8 @@ const AuthCallback = () => {
             onSuccess: ({ success }) => {
                 if (success) {
                     //user is synced to db
-                    router.push(next)
+                    // sign-in always comes back asking for the dashboard
+                    router.push(shouldReturnToChat() ? '/chat' : next)
                 }
             },
             onError: (err) => {

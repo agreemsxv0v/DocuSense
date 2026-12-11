@@ -59,6 +59,15 @@ const MobileNav = () => {
                         <li className='my-3 h-px w-full bg-gray-300 dark:bg-zinc-700' />
                         <li>
                             <Link
+                                onClick={() => closeOnCurrent('/chat')}
+                                className='flex items-center w-full font-semibold'
+                                href='/chat'>
+                                Try it
+                            </Link>
+                        </li>
+                        <li className='my-3 h-px w-full bg-gray-300 dark:bg-zinc-700' />
+                        <li>
+                            <Link
                                 onClick={() =>
                                     closeOnCurrent('/pricing')
                                 }

@@ -40,6 +40,14 @@ const Navbar = async () => {
                             {!user ? (
                                 <>
                                     <Link
+                                        href='/chat'
+                                        className={buttonVariants({
+                                            variant: 'ghost',
+                                            size: 'sm',
+                                        })}>
+                                        Try it
+                                    </Link>
+                                    <Link
                                         href='/pricing'
                                         className={buttonVariants({
                                             variant: 'ghost',
@@ -64,6 +72,14 @@ const Navbar = async () => {
                                 </>
                             ) : (
                                 <>
+                                    <Link
+                                        href='/chat'
+                                        className={buttonVariants({
+                                            variant: 'ghost',
+                                            size: 'sm',
+                                        })}>
+                                        New chat
+                                    </Link>
                                     <Link
                                         href='/dashboard'
                                         className={buttonVariants({

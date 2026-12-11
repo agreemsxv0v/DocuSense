@@ -13,7 +13,7 @@ interface ChatInputProps {
 
 const ChatInput = ({ isDisabled }: ChatInputProps) => {
 
-    const { addMessage, stopAnswer, handleInputChange, setDraft, isSending, isQueued, message } = useContext(ChatContext);
+    const { addMessage, stopAnswer, handleInputChange, setDraft, isSending, isQueued, message, model, setModel } = useContext(ChatContext);
     const voice = useVoiceInput(message, setDraft)
 
     const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -89,7 +89,7 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                 className='min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-base sm:text-sm focus-visible:ring-0 focus-visible:ring-offset-0 scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch'
                             />
 
-                            <ModelPicker />
+                            <ModelPicker model={model} setModel={setModel} />
 
                             {voice.isSupported ? (
                                 <Button

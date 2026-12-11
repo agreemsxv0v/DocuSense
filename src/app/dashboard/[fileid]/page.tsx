@@ -28,17 +28,18 @@ const Page = async ({ params }: PageProps) => {
         redirect(`/auth-callback?origin=dashboard/${fileid}`)
     }
 
-    //make database call
-    const file = await db.file.findFirst({
-        where: {
-            id: fileid,
-            userId: user.id,
-        },
-    })
+    // fetched together, so the page waits only as long as the slower one
+    const [file, plan] = await Promise.all([
+        db.file.findFirst({
+            where: {
+                id: fileid,
+                userId: user.id,
+            },
+        }),
+        getUserSubscriptionPlan(),
+    ])
 
     if (!file) notFound()
-
-    const plan = await getUserSubscriptionPlan()
     const extension = getExtension(file.name) ?? "pdf"
     // through this site, which is quicker on some networks than the storage itself
     const fileUrl = `/api/file/${file.id}`

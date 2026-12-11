@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { afterSignIn } from './redirect'
 
 describe('afterSignIn', () => {
-  it.each(['dashboard', 'dashboard/billing', 'dashboard/chat/abc-123', 'dashboard/cl_x9'])(
+  it.each(['chat', 'dashboard', 'dashboard/billing', 'dashboard/chat/abc-123', 'dashboard/cl_x9'])(
     'follows %s',
     (origin) => expect(afterSignIn(origin)).toBe(`/${origin}`)
   )
@@ -22,6 +22,8 @@ describe('afterSignIn', () => {
     'dashboard/a b',
     '\\evil.example',
     'pricing',
+    'chat/../admin',
+    'chatty',
   ])('does not follow %s', (origin) => {
     expect(afterSignIn(origin)).toBe('/dashboard')
   })
