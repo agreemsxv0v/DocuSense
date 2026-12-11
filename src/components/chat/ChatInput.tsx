@@ -1,9 +1,10 @@
-import { Mic, Send, Square } from "lucide-react"
+import { ArrowUp, Mic, Square } from "lucide-react"
 import { Button } from "../ui/button"
 import { Textarea } from "../ui/textarea"
 import { useContext, useEffect, useRef } from "react"
 import { ChatContext } from "./ChatContext"
 import { useVoiceInput } from "./useVoiceInput"
+import ModelPicker from "./ModelPicker"
 import { cn } from "@/lib/utils"
 
 interface ChatInputProps {
@@ -59,7 +60,8 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                 Listening... it stops when you pause. Then press Send.
                             </p>
                         ) : null}
-                        <div className='relative'>
+                        {/* one bar holding the question and its buttons */}
+                        <div className='flex items-end gap-1 rounded-[1.75rem] border border-zinc-300 bg-white py-1.5 pl-2 pr-1.5 shadow-sm transition-colors focus-within:border-blue-500 dark:border-zinc-700 dark:bg-zinc-900'>
                             <Textarea
                                 disabled={isDisabled}
                                 rows={1}
@@ -83,16 +85,18 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                         send()
                                     }
                                 }}
-                                placeholder='Enter your question...'
-                                className={cn('resize-none rounded-lg py-2.5 pr-12 text-base sm:text-sm focus-visible:border-blue-500 focus-visible:ring-0 focus-visible:ring-offset-0 scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch', voice.isSupported && 'pr-[5.25rem]')}
+                                placeholder='Ask a question...'
+                                className='min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-base sm:text-sm focus-visible:ring-0 focus-visible:ring-offset-0 scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch'
                             />
+
+                            <ModelPicker />
 
                             {voice.isSupported ? (
                                 <Button
                                     type='button'
                                     variant='ghost'
                                     disabled={isDisabled}
-                                    className={cn('absolute bottom-[5px] right-[41px] h-8 w-8 p-0', voice.isListening && 'animate-pulse bg-red-600 text-white hover:bg-red-700 hover:text-white')}
+                                    className={cn('h-9 w-9 shrink-0 rounded-full p-0', voice.isListening && 'animate-pulse bg-red-600 text-white hover:bg-red-700 hover:text-white')}
                                     aria-label={voice.isListening ? 'stop listening' : 'speak your question'}
                                     aria-pressed={voice.isListening}
                                     title={voice.isListening ? 'Stop listening' : 'Speak your question'}
@@ -101,22 +105,26 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                 </Button>
                             ) : null}
 
-                            <Button
-                                disabled={isDisabled}
-                                className='absolute bottom-[5px] right-[5px] h-8 w-8 p-0'
-                                aria-label={isSending ? 'stop answering' : 'send message'}
-                                title={isSending ? 'Stop' : 'Send'}
-                                onClick={() => {
-                                    if (!isSending) return send()
-                                    stopAnswer()
-                                    afterSending()
-                                }}>
-                                {isSending ? (
-                                    <Square className='h-3.5 w-3.5 fill-current' />
-                                ) : (
-                                    <Send className='h-4 w-4' />
-                                )}
-                            </Button>
+                            {/* there is nothing to send until something is written */}
+                            {message.trim() || isSending ? (
+                                <Button
+                                    type='button'
+                                    disabled={isDisabled}
+                                    className='h-9 w-9 shrink-0 rounded-full p-0'
+                                    aria-label={isSending ? 'stop answering' : 'send message'}
+                                    title={isSending ? 'Stop' : 'Send'}
+                                    onClick={() => {
+                                        if (!isSending) return send()
+                                        stopAnswer()
+                                        afterSending()
+                                    }}>
+                                    {isSending ? (
+                                        <Square className='h-3.5 w-3.5 fill-current' />
+                                    ) : (
+                                        <ArrowUp className='h-5 w-5' />
+                                    )}
+                                </Button>
+                            ) : null}
                         </div>
                     </div>
                 </div>

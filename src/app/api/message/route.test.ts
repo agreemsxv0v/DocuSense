@@ -102,8 +102,33 @@ describe('POST /api/message', () => {
     expect(m.createMessage).toHaveBeenCalledTimes(2)
     expect(m.createMessage.mock.calls[1]![0].data).toMatchObject({ isUserMessage: false, text: 'Hello there' })
     // the method, then how long the answer took
-    expect(m.createMessage.mock.calls[1]![0].data.retrieval).toMatch(/^full;ms=\d+$/)
+    expect(m.createMessage.mock.calls[1]![0].data.retrieval).toMatch(/^full;model=fast;ms=\d+$/)
     expect(m.deleteMessages).not.toHaveBeenCalled()
+  })
+
+  describe('choosing a model', () => {
+    const answering = async ({ onComplete }: { onComplete: (text: string) => Promise<void> }) => {
+      await onComplete('Hi')
+      return textStream('Hi')
+    }
+    const savedAs = () => m.createMessage.mock.calls[1]![0].data.retrieval as string
+
+    it('uses the smart one when picked', async () => {
+      m.streamChat.mockImplementation(answering)
+      await events(await ask({ fileId: 'f1', message: 'What is this?', model: 'smart' }))
+
+      expect(m.streamChat.mock.calls[0]![0].model).toBe('gemini-3.8-flash')
+      expect(savedAs()).toMatch(/^full;model=smart;ms=\d+$/)
+    })
+
+    it('lets the fast one answer when the smart one is over its limit', async () => {
+      m.streamChat.mockRejectedValueOnce(new m.GeminiError('quota', 429)).mockImplementation(answering)
+      const list = await events(await ask({ fileId: 'f1', message: 'What is this?', model: 'smart' }))
+
+      expect(list.some((e) => 'error' in e)).toBe(false)
+      expect(list.filter((e) => 'retrieval' in e).at(-1)).toEqual({ retrieval: 'full;model=fast;fallback' })
+      expect(savedAs()).toMatch(/^full;model=fast;fallback;ms=\d+$/)
+    })
   })
 
   describe('a question asked before', () => {

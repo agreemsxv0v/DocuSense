@@ -28,7 +28,7 @@ export const POST = async (req: NextRequest) => {
 
   if (!userId) return new Response('Please sign in again.', { status: 401 })
 
-  const { fileId, chatId, message, fresh } = SendMessageValidator.parse(body)
+  const { fileId, chatId, message, fresh, model = 'fast' } = SendMessageValidator.parse(body)
 
   const files = chatId
     ? (await db.chat.findFirst({ where: { id: chatId, userId }, include: { files: true } }))?.files
@@ -50,7 +50,7 @@ export const POST = async (req: NextRequest) => {
     orderBy: { createdAt: 'desc' },
     take: !fresh && standsAlone(message) ? CACHE_LOOKBACK : HISTORY_LENGTH,
   })
-  const cached = fresh ? null : findCachedAnswer(message, latest)
+  const cached = fresh ? null : findCachedAnswer(message, latest, new Date(), model)
   const history = latest.slice(0, HISTORY_LENGTH).reverse()
 
   const question = await db.message.create({
@@ -99,6 +99,7 @@ export const POST = async (req: NextRequest) => {
           files,
           message,
           history,
+          model,
           onStep: (step) => send({ step }),
           // saved with the answer, to show how it was produced
           onMethod: (method) => {

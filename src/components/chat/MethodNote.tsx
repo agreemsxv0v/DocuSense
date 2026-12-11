@@ -1,4 +1,5 @@
-import { BookOpen, ScanSearch, Timer, Zap } from 'lucide-react'
+import { BookOpen, Cpu, ScanSearch, Timer, Zap } from 'lucide-react'
+import { MODELS } from '@/lib/models'
 import { formatDuration, parseRetrieval } from '@/lib/retrieval'
 import FoundPassages from './FoundPassages'
 
@@ -13,7 +14,7 @@ const MethodNote = ({
     /** works out a new answer in place of a saved one */
     onAskAgain?: () => void
 }) => {
-    const { parts, ms, found, cached } = parseRetrieval(retrieval)
+    const { parts, ms, found, cached, model, fellBack } = parseRetrieval(retrieval)
     const Icon = parts ? ScanSearch : BookOpen
 
     return (
@@ -45,6 +46,16 @@ const MethodNote = ({
                 </span>
             )}
         </p>
+        {model && (
+            <p className='mt-1 flex items-start gap-1.5 text-xs text-zinc-500 dark:text-zinc-400'>
+                <Cpu className='mt-px h-3.5 w-3.5 shrink-0' />
+                <span>
+                    {fellBack ? `${MODELS.smart.label} was not available, so ` : ''}
+                    {fellBack ? MODELS[model].label : `Answered by ${MODELS[model].label}`} ({MODELS[model].name})
+                    {fellBack ? ' answered' : ''}
+                </span>
+            </p>
+        )}
         {found.length > 0 && <FoundPassages found={found} />}
         </>
     )

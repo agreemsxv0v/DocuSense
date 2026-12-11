@@ -4,6 +4,9 @@ import { useMutation } from "@tanstack/react-query";
 import { trpc } from "@/app/_trpc/client";
 import { INFINITE_QUERY_LIMIT } from "@/config/infinite-query";
 import type { ChatEvent, ChatStep, ChatTarget } from "@/types/chat";
+import { isModelChoice, type ModelChoice } from "@/lib/models";
+
+const MODEL_KEY = 'docusense-model'
 
 type StreamResponse = {
     addMessage: () => void,
@@ -24,6 +27,9 @@ type StreamResponse = {
     /** what the server has started doing for the current question */
     steps: ChatStep[],
     isMultiFile: boolean,
+    /** which model answers the next question */
+    model: ModelChoice,
+    setModel: (model: ModelChoice) => void,
 }
 
 export const ChatContext = createContext<StreamResponse>({
@@ -39,6 +45,8 @@ export const ChatContext = createContext<StreamResponse>({
     isSending: false,
     steps: [],
     isMultiFile: false,
+    model: 'fast',
+    setModel: () => { },
 })
 
 
@@ -54,6 +62,26 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
     const [isLoading, setIsLoading] = useState<boolean>(false)
     const [isQueued, setIsQueued] = useState<boolean>(false)
     const [steps, setSteps] = useState<ChatStep[]>([])
+    const [model, setModelState] = useState<ModelChoice>('fast')
+
+    // the choice of last time; read after loading, as the server cannot know it
+    useEffect(() => {
+        try {
+            const saved = localStorage.getItem(MODEL_KEY)
+            if (isModelChoice(saved)) setModelState(saved)
+        } catch {
+            // storage can be blocked: the choice then lasts until the page is closed
+        }
+    }, [])
+
+    const setModel = (choice: ModelChoice) => {
+        setModelState(choice)
+        try {
+            localStorage.setItem(MODEL_KEY, choice)
+        } catch {
+            // not remembered, which is fine
+        }
+    }
 
     const utils = trpc.useUtils()
 
@@ -76,6 +104,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                     ...target,
                     message,
                     fresh,
+                    model,
                 }),
             })
 
@@ -327,6 +356,8 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                 isSending,
                 steps,
                 isMultiFile: 'chatId' in target,
+                model,
+                setModel,
             }}>
             {children}
         </ChatContext.Provider>
