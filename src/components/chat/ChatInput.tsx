@@ -6,6 +6,7 @@ import { ChatContext } from "./ChatContext"
 import { useVoiceInput } from "./useVoiceInput"
 import ModelPicker from "./ModelPicker"
 import VoicePanel from "./VoicePanel"
+import { useUsageCommand } from "./useUsageCommand"
 import { useTallBox } from "../useTallBox"
 import { cn } from "@/lib/utils"
 
@@ -18,6 +19,7 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
     const { addMessage, stopAnswer, handleInputChange, setDraft, isSending, isQueued, message, model, setModel } = useContext(ChatContext);
     const voice = useVoiceInput(message, setDraft)
     const { isTall, onHeightChange } = useTallBox(message)
+    const usage = useUsageCommand(message, () => setDraft(''))
 
     const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -35,6 +37,8 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
     }
 
     const send = () => {
+        // a command, not a question for the document
+        if (usage.run()) return
         // nothing is sent, so leave the keyboard as it is
         if (!message.trim() || isSending) return
         // or words still arriving would refill the box
@@ -45,6 +49,7 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
 
     return (
         <div className='absolute bottom-0 left-0 w-full'>
+            {usage.dialog}
             {/* ready for Enter on a computer; on a phone the keyboard stays shut */}
             <VoicePanel
                 voice={voice}
@@ -65,6 +70,7 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                 Still answering. Wait, or press Stop to send this now.
                             </p>
                         ) : null}
+                        {usage.hint}
                         {/* one bar holding the question and its buttons. On a phone, and for a
                             long question, the text gets the whole width with the buttons under it */}
                         <div className={cn('flex flex-wrap items-end justify-end gap-1 rounded-[1.75rem] border border-zinc-300 bg-white py-1.5 pl-2 pr-1.5 shadow-sm transition-colors focus-within:border-blue-500 dark:border-zinc-700 dark:bg-zinc-900', !isTall && 'sm:flex-nowrap')}>
