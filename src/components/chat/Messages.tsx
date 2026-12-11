@@ -75,7 +75,7 @@ const Messages = ({ target }: MessagesProps) => {
             {/* not while an answer is arriving, as it would be saved after the clearing */}
             {messages?.length && !isSending ? <ClearChatButton target={target} className={TOOL_BUTTON} /> : null}
         </div>
-        <div ref={listRef} className='flex max-h-[calc(100dvh-3.5rem-2.75rem-5rem)] lg:max-h-[calc(100vh-3.5rem-5rem)] border-zinc-200 dark:border-zinc-800 flex-1 flex-col-reverse gap-3 p-2 sm:gap-4 sm:p-3 overflow-y-auto scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch'>
+        <div ref={listRef} className='flex max-h-[calc(100dvh-3.5rem-2.75rem-7rem)] sm:max-h-[calc(100dvh-3.5rem-2.75rem-5rem)] lg:max-h-[calc(100vh-3.5rem-5rem)] border-zinc-200 dark:border-zinc-800 flex-1 flex-col-reverse gap-3 p-2 sm:gap-4 sm:p-3 overflow-y-auto scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch'>
             {combinedMessages && combinedMessages.length > 0 ? (
                 combinedMessages.map((message, i) => {
                     const isNextMessageSamePerson = combinedMessages[i - 1]?.isUserMessage === combinedMessages[i]?.isUserMessage
