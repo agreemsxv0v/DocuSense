@@ -1,6 +1,6 @@
 import MaxWidthWrapper from "@/components/MaxWidthWrapper";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import Image from "next/image";
 import { RegisterLink, getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server';
@@ -22,26 +22,48 @@ const Home = async () => {
           DocuSense lets you have conversations with your PDF, Word, Excel, CSV and text files. Simply upload your file and start asking questions right away.
         </p>
 
-        {!user ? (
-          <RegisterLink
-            className={buttonVariants({
-              size: "lg",
-              className: "mt-5"
-            })}>
-            Get started{' '}
-            <ArrowRight className='ml-2 h-5 w-5' />
-          </RegisterLink>
-        ) : (
-          <Link
-            href='/dashboard'
-            className={buttonVariants({
-              size: "lg",
-              className: "mt-5"
-            })}>
-            Jump to Dashboard {' '}
-            <ArrowRight className='ml-2 h-5 w-5' />
-          </Link>
-        )}
+        {/* side by side, or one above the other on a narrow phone */}
+        <div className="mt-5 flex flex-col items-center gap-3 sm:flex-row">
+          {!user ? (
+            <>
+              <RegisterLink
+                className={buttonVariants({
+                  size: "lg",
+                })}>
+                Get started{' '}
+                <ArrowRight className='ml-2 h-5 w-5' />
+              </RegisterLink>
+              <Link
+                href='/chat'
+                className={buttonVariants({
+                  size: "lg",
+                  variant: "outline",
+                })}>
+                Try it
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                href='/chat'
+                className={buttonVariants({
+                  size: "lg",
+                })}>
+                <Plus className='mr-2 h-5 w-5' />
+                New chat
+              </Link>
+              <Link
+                href='/dashboard'
+                className={buttonVariants({
+                  size: "lg",
+                  variant: "outline",
+                })}>
+                Jump to Dashboard {' '}
+                <ArrowRight className='ml-2 h-5 w-5' />
+              </Link>
+            </>
+          )}
+        </div>
 
 
       </MaxWidthWrapper>

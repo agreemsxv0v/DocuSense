@@ -1,4 +1,3 @@
-import { useContext } from 'react'
 import { Brain, Check, ChevronDown, Zap } from 'lucide-react'
 import { MODELS, type ModelChoice } from '@/lib/models'
 import {
@@ -7,14 +6,11 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '../ui/dropdown-menu'
-import { ChatContext } from './ChatContext'
 
 const ICONS = { fast: Zap, smart: Brain }
 
 /** Which model answers the next question. */
-const ModelPicker = () => {
-    const { model, setModel } = useContext(ChatContext)
-
+const ModelPicker = ({ model, setModel }: { model: ModelChoice; setModel: (model: ModelChoice) => void }) => {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger

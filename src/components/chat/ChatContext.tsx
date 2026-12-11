@@ -4,9 +4,9 @@ import { useMutation } from "@tanstack/react-query";
 import { trpc } from "@/app/_trpc/client";
 import { INFINITE_QUERY_LIMIT } from "@/config/infinite-query";
 import type { ChatEvent, ChatStep, ChatTarget } from "@/types/chat";
-import { isModelChoice, type ModelChoice } from "@/lib/models";
-
-const MODEL_KEY = 'docusense-model'
+import type { ModelChoice } from "@/lib/models";
+import { useModelChoice } from "../useModelChoice";
+import { takeQuestion } from "@/lib/pending-question";
 
 type StreamResponse = {
     addMessage: () => void,
@@ -62,26 +62,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
     const [isLoading, setIsLoading] = useState<boolean>(false)
     const [isQueued, setIsQueued] = useState<boolean>(false)
     const [steps, setSteps] = useState<ChatStep[]>([])
-    const [model, setModelState] = useState<ModelChoice>('fast')
-
-    // the choice of last time; read after loading, as the server cannot know it
-    useEffect(() => {
-        try {
-            const saved = localStorage.getItem(MODEL_KEY)
-            if (isModelChoice(saved)) setModelState(saved)
-        } catch {
-            // storage can be blocked: the choice then lasts until the page is closed
-        }
-    }, [])
-
-    const setModel = (choice: ModelChoice) => {
-        setModelState(choice)
-        try {
-            localStorage.setItem(MODEL_KEY, choice)
-        } catch {
-            // not remembered, which is fine
-        }
-    }
+    const [model, setModel] = useModelChoice()
 
     const utils = trpc.useUtils()
 
@@ -333,6 +314,15 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
     }
 
     const stopAnswer = () => abort.current?.abort()
+
+    // a question typed on the new chat page, before the file was uploaded
+    const fileId = 'fileId' in target ? target.fileId : undefined
+    useEffect(() => {
+        const question = fileId ? takeQuestion(fileId) : null
+        if (!question) return
+        setMessage(question)
+        setIsQueued(true)
+    }, [fileId])
 
     // send the waiting question once the file is ready
     useEffect(() => {
