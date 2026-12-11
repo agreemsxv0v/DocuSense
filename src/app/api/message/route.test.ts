@@ -129,6 +129,31 @@ describe('POST /api/message', () => {
       expect(list.filter((e) => 'retrieval' in e).at(-1)).toEqual({ retrieval: 'full;model=fast;fallback' })
       expect(savedAs()).toMatch(/^full;model=fast;fallback;ms=\d+$/)
     })
+
+    const askSmart = async () => events(await ask({ fileId: 'f1', message: 'What is this?', model: 'smart' }))
+    const usedUp = () => new m.GeminiError('GenerateRequestsPerDayPerProjectPerModel', 429)
+
+    it('tries the smart one again when it was busy and the fast one is used up', async () => {
+      m.streamChat
+        .mockRejectedValueOnce(new m.GeminiError('busy', 503))
+        .mockRejectedValueOnce(usedUp())
+        .mockImplementation(answering)
+      const list = await askSmart()
+
+      expect(list.some((e) => 'error' in e)).toBe(false)
+      expect(m.streamChat.mock.calls[2]![0].model).toBe('gemini-3.8-flash')
+      expect(savedAs()).toMatch(/^full;model=smart;ms=\d+$/)
+    }, 10_000)
+
+    it('says the smart one is busy, not that the fast one is used up', async () => {
+      m.streamChat
+        .mockRejectedValueOnce(new m.GeminiError('busy', 503))
+        .mockRejectedValueOnce(usedUp())
+        .mockRejectedValueOnce(new m.GeminiError('busy', 503))
+      const list = await askSmart()
+
+      expect(list.at(-1).error).toMatch(/very busy/)
+    }, 10_000)
   })
 
   describe('a question asked before', () => {

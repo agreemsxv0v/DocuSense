@@ -36,6 +36,9 @@ const WANTS_FILE = /\b(pdf|csv|file|download|export|excel|xlsx|spreadsheet|sheet
 
 // over its limit, overloaded, gone, or not answering
 const UNAVAILABLE = [404, 429, 503, TIMEOUT_STATUS]
+// over its limit or overloaded: it may well answer a moment later
+const BRIEF = [429, 503]
+const SECOND_TRY_MS = 3_000
 
 const isSpreadsheet = (file: StoredFile) => /\.(csv|xlsx)$/i.test(file.name)
 
@@ -115,17 +118,32 @@ export const askAboutFiles = async ({
     },
   }
 
-  if (model === 'smart') {
+  const askFast = (isFallback: boolean) => {
+    onMethod?.(withModel(method, 'fast', isFallback))
+    return streamChat(request)
+  }
+  if (model !== 'smart') return askFast(false)
+
+  const askSmart = () => {
     onMethod?.(withModel(method, 'smart'))
-    try {
-      return await streamChat({ ...request, model: MODELS.smart.id })
-    } catch (error) {
-      // its free limit is small, and an answer from the other one beats none
-      if (!(error instanceof GeminiError && UNAVAILABLE.includes(error.status))) throw error
-      console.error('The smart model is unavailable, using the fast one', error.status)
-    }
+    return streamChat({ ...request, model: MODELS.smart.id })
   }
 
-  onMethod?.(withModel(method, 'fast', model === 'smart'))
-  return streamChat(request)
+  try {
+    return await askSmart()
+  } catch (error) {
+    // its free limit is small, and an answer from the other one beats none
+    if (!(error instanceof GeminiError && UNAVAILABLE.includes(error.status))) throw error
+    console.error('The smart model is unavailable, using the fast one', error.status)
+
+    try {
+      return await askFast(true)
+    } catch (fastError) {
+      if (!(fastError instanceof GeminiError && fastError.status === 429)) throw fastError
+      // the fast one is used up, so what matters is the one that was asked for
+      if (!BRIEF.includes(error.status)) throw error
+      await new Promise((resolve) => setTimeout(resolve, SECOND_TRY_MS))
+      return askSmart()
+    }
+  }
 }
