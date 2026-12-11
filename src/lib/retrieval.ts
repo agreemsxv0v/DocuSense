@@ -2,6 +2,8 @@
 // followed by ";found=..." listing the passages that were searched out and
 // ";ms=4200" for how long the answer took (older answers have neither).
 
+import { isModelChoice, type ModelChoice } from './models'
+
 export type FoundPassage = {
   /** null for files without pages, such as Word documents */
   page: number | null
@@ -14,6 +16,10 @@ export type FoundPassage = {
   /** 3 strong, 2 good, 1 weak */
   strength: 1 | 2 | 3
 }
+
+/** `isFallback` when this model answered because the chosen one could not. */
+export const withModel = (method: string, model: ModelChoice, isFallback = false) =>
+  `${method};model=${model}${isFallback ? ';fallback' : ''}`
 
 export const withFound = (method: string, found: FoundPassage[]) =>
   found.length ? `${method};found=${encodeURIComponent(JSON.stringify(found))}` : method
@@ -35,7 +41,12 @@ export const parseRetrieval = (value: string) => {
   const [method = '', ...rest] = value.split(';')
   const ms = rest.map((part) => /^ms=(\d+)$/.exec(part)?.[1]).find(Boolean)
 
+  const model = rest.find((part) => part.startsWith('model='))?.slice(6)
+
   return {
+    // answers saved before there was a choice name no model
+    ...(isModelChoice(model) && { model }),
+    ...(rest.includes('fallback') && { fellBack: true }),
     // true when a saved answer was given again
     ...(rest.includes('cached') && { cached: true }),
     found: readFound(rest.find((part) => part.startsWith('found='))?.slice(6)),

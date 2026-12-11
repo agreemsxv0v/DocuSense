@@ -1,8 +1,10 @@
 // Minimal client for the Gemini REST API
 
+import { MODELS } from './models'
+
 const API = 'https://generativelanguage.googleapis.com/v1beta/models'
 
-const CHAT_MODEL = process.env.GEMINI_CHAT_MODEL || 'gemini-flash-lite-latest'
+const CHAT_MODEL = process.env.GEMINI_CHAT_MODEL || MODELS.fast.id
 // reads the pages of scanned PDFs; the small model does it well, a larger one costs minutes
 export const OCR_MODEL = process.env.GEMINI_OCR_MODEL || 'gemini-flash-lite-latest'
 const EMBEDDING_MODEL = process.env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-001'
@@ -126,15 +128,17 @@ export const streamChat = async ({
   turns,
   onComplete,
   canRunCode = false,
+  model = CHAT_MODEL,
 }: {
   system: string
   turns: ChatTurn[]
   /** isCutOff: the model stopped before it had finished, so some is missing */
   onComplete: (answer: string, isCutOff: boolean) => Promise<void>
   canRunCode?: boolean
+  model?: string
 }) => {
   const response = await request(
-    `${CHAT_MODEL}:streamGenerateContent?alt=sse`,
+    `${model}:streamGenerateContent?alt=sse`,
     {
       systemInstruction: { parts: [{ text: system }] },
       contents: turns.map(({ role, text }) => ({ role, parts: [{ text }] })),

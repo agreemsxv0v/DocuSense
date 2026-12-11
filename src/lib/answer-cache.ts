@@ -2,7 +2,9 @@
 // without using any of the free Gemini limit. A wrong answer costs more than a
 // slow one, so it is only reused when it would still be right.
 
+import type { ModelChoice } from './models'
 import { isFollowUp } from './question'
+import { parseRetrieval } from './retrieval'
 
 export type SavedMessage = {
   text: string
@@ -51,7 +53,13 @@ export const isCachedAnswer = (retrieval?: string | null) =>
  * The earlier answer to this question that can be given again, or null.
  * `messages` are the conversation's latest ones, newest first.
  */
-export const findCachedAnswer = (question: string, messages: SavedMessage[], now = new Date()) => {
+export const findCachedAnswer = (
+  question: string,
+  messages: SavedMessage[],
+  now = new Date(),
+  /** only an answer from this model will do: asking the other one is the point of switching */
+  model: ModelChoice = 'fast'
+) => {
   if (!standsAlone(question)) return null
   const wanted = plain(question)
 
@@ -66,6 +74,7 @@ export const findCachedAnswer = (question: string, messages: SavedMessage[], now
 
     // a repeat of an earlier answer: go back to the one that was worked out
     if (isCachedAnswer(answer.retrieval)) continue
+    if ((parseRetrieval(answer.retrieval ?? '').model ?? 'fast') !== model) continue
 
     const age = now.getTime() - answer.createdAt.getTime()
     const isStale =

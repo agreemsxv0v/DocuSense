@@ -2,11 +2,12 @@
 // The chat route and the accuracy check (npm run eval) both use it, so the check
 // tests the real thing.
 
-import { streamChat } from './gemini'
+import { GeminiError, streamChat, TIMEOUT_STATUS } from './gemini'
 import { getContext } from './indexing'
+import { MODELS, type ModelChoice } from './models'
 import { SYSTEM_PROMPT } from './prompt'
 import { needsCalculation, typoNote } from './question'
-import { withFound } from './retrieval'
+import { withFound, withModel } from './retrieval'
 import { closeOpenBlock, summarizeExports, verifyExports } from './export'
 import { getExtension, readSheets } from './documents'
 import { fillRows, hasRowsRequest, ROWS_INSTRUCTION } from './table-rows'
@@ -32,6 +33,9 @@ const CUT_OFF_NOTE =
 // words that suggest a file is wanted
 const WANTS_FILE = /\b(pdf|csv|file|download|export|excel|xlsx|spreadsheet|sheet|report)\b/i
 
+// over its limit, overloaded, gone, or not answering
+const UNAVAILABLE = [404, 429, 503, TIMEOUT_STATUS]
+
 const isSpreadsheet = (file: StoredFile) => /\.(csv|xlsx)$/i.test(file.name)
 
 /** The rows of every spreadsheet among the files. */
@@ -49,6 +53,7 @@ export const askAboutFiles = async ({
   files,
   message,
   history = [],
+  model = 'fast',
   onStep,
   onMethod,
   onAnswer,
@@ -57,15 +62,19 @@ export const askAboutFiles = async ({
   message: string
   /** earlier messages of the conversation, oldest first */
   history?: Message[]
+  model?: ModelChoice
   onStep?: (step: ChatStep) => void
-  /** "full", or "rag:8;found=..." when 8 passages were searched out */
+  /**
+   * "full", or "rag:8;found=..." when 8 passages were searched out, with the model.
+   * Called again if another model has to take over.
+   */
   onMethod?: (method: string) => void
   /** the whole answer, with its quotes marked as found or not found */
   onAnswer?: (text: string) => Promise<void>
 }) => {
   const context = await getContext(files, message, (step) => onStep?.(step), history)
 
-  onMethod?.(context.parts ? withFound(`rag:${context.parts}`, context.found) : 'full')
+  const method = context.parts ? withFound(`rag:${context.parts}`, context.found) : 'full'
   onStep?.('writing')
 
   // only when everything was read can a word be said to be missing from the document
@@ -79,7 +88,7 @@ export const askAboutFiles = async ({
   const rowsNote =
     hasSpreadsheet && WANTS_FILE.test(`${message} ${lastQuestion}`) ? ROWS_INSTRUCTION : ''
 
-  return streamChat({
+  const request: Parameters<typeof streamChat>[0] = {
     canRunCode,
     system: SYSTEM_PROMPT,
     turns: [
@@ -103,5 +112,19 @@ export const askAboutFiles = async ({
       // saying so beats passing half an answer off as the whole one
       await onAnswer?.(isCutOff ? `${checked}\n\n${CUT_OFF_NOTE}` : checked)
     },
-  })
+  }
+
+  if (model === 'smart') {
+    onMethod?.(withModel(method, 'smart'))
+    try {
+      return await streamChat({ ...request, model: MODELS.smart.id })
+    } catch (error) {
+      // its free limit is small, and an answer from the other one beats none
+      if (!(error instanceof GeminiError && UNAVAILABLE.includes(error.status))) throw error
+      console.error('The smart model is unavailable, using the fast one', error.status)
+    }
+  }
+
+  onMethod?.(withModel(method, 'fast', model === 'smart'))
+  return streamChat(request)
 }

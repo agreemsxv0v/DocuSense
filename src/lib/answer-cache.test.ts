@@ -45,6 +45,12 @@ describe('reusing an answer', () => {
     expect(standsAlone('What is this resume about?')).toBe(true)
   })
 
+  it('does not give one model the answer of the other', () => {
+    const fast = chat(user('Who is the CEO?'), ai('Bob', 0, 'full;model=fast;ms=1'))
+    expect(findCachedAnswer('Who is the CEO?', fast, now, 'smart')).toBeNull()
+    expect(findCachedAnswer('Who is the CEO?', fast, now, 'fast')?.text).toBe('Bob')
+  })
+
   it('forgets after a week', () => {
     expect(find('Who is the CEO?', chat(user('Who is the CEO?', 8), ai('x', 8)))).toBeUndefined()
     expect(find('Who is the CEO?', chat(user('Who is the CEO?', 6), ai('x', 6)))).toBe('x')
