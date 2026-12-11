@@ -60,6 +60,11 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                 Listening... it stops when you pause. Then press Send.
                             </p>
                         ) : null}
+                        {voice.isWriting ? (
+                            <p role='status' className='mb-1 text-xs text-blue-600 dark:text-blue-400'>
+                                Writing down what you said...
+                            </p>
+                        ) : null}
                         {/* one bar holding the question and its buttons */}
                         <div className='flex items-end gap-1 rounded-[1.75rem] border border-zinc-300 bg-white py-1.5 pl-2 pr-1.5 shadow-sm transition-colors focus-within:border-blue-500 dark:border-zinc-700 dark:bg-zinc-900'>
                             <Textarea
@@ -95,7 +100,7 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                 <Button
                                     type='button'
                                     variant='ghost'
-                                    disabled={isDisabled}
+                                    disabled={isDisabled || voice.isWriting}
                                     className={cn('h-9 w-9 shrink-0 rounded-full p-0', voice.isListening && 'animate-pulse bg-red-600 text-white hover:bg-red-700 hover:text-white')}
                                     aria-label={voice.isListening ? 'stop listening' : 'speak your question'}
                                     aria-pressed={voice.isListening}

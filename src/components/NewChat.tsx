@@ -177,7 +177,7 @@ const NewChat = ({ isSignedIn, isSubscribed, recent }: Props) => {
                                     <Button
                                         type='button'
                                         variant='ghost'
-                                        disabled={wantsChat}
+                                        disabled={wantsChat || voice.isWriting}
                                         aria-label={voice.isListening ? 'stop listening' : 'speak your question'}
                                         aria-pressed={voice.isListening}
                                         title={voice.isListening ? 'Stop listening' : 'Speak your question'}
@@ -210,6 +210,11 @@ const NewChat = ({ isSignedIn, isSubscribed, recent }: Props) => {
                         {voice.isListening && (
                             <p role='status' className='mt-3 text-xs text-red-600 dark:text-red-400'>
                                 Listening... it stops when you pause.
+                            </p>
+                        )}
+                        {voice.isWriting && (
+                            <p role='status' className='mt-3 text-xs text-blue-600 dark:text-blue-400'>
+                                Writing down what you said...
                             </p>
                         )}
 
