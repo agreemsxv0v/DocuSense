@@ -4,7 +4,7 @@
 
 import { GeminiError, streamChat, TIMEOUT_STATUS } from './gemini'
 import { getContext } from './indexing'
-import { MODELS, type ModelChoice } from './models'
+import { BACKUP_MODEL, MODELS, type AnsweringModel, type ModelChoice } from './models'
 import { SYSTEM_PROMPT } from './prompt'
 import { needsCalculation, typoNote } from './question'
 import { withFound, withModel } from './retrieval'
@@ -36,9 +36,18 @@ const WANTS_FILE = /\b(pdf|csv|file|download|export|excel|xlsx|spreadsheet|sheet
 
 // over its limit, overloaded, gone, or not answering
 const UNAVAILABLE = [404, 429, 503, TIMEOUT_STATUS]
-// over its limit or overloaded: it may well answer a moment later
-const BRIEF = [429, 503]
-const SECOND_TRY_MS = 3_000
+
+// who is asked, in turn, until one can answer
+const TURNS: Record<ModelChoice, AnsweringModel[]> = {
+  fast: ['fast', 'backup', 'smart'],
+  smart: ['smart', 'fast', 'backup'],
+}
+// no id means the usual one
+const MODEL_IDS: Record<AnsweringModel, string | undefined> = {
+  fast: undefined,
+  smart: MODELS.smart.id,
+  backup: BACKUP_MODEL.id,
+}
 
 const isSpreadsheet = (file: StoredFile) => /\.(csv|xlsx)$/i.test(file.name)
 
@@ -118,32 +127,18 @@ export const askAboutFiles = async ({
     },
   }
 
-  const askFast = (isFallback: boolean) => {
-    onMethod?.(withModel(method, 'fast', isFallback))
-    return streamChat(request)
-  }
-  if (model !== 'smart') return askFast(false)
-
-  const askSmart = () => {
-    onMethod?.(withModel(method, 'smart'))
-    return streamChat({ ...request, model: MODELS.smart.id })
-  }
-
-  try {
-    return await askSmart()
-  } catch (error) {
-    // its free limit is small, and an answer from the other one beats none
-    if (!(error instanceof GeminiError && UNAVAILABLE.includes(error.status))) throw error
-    console.error('The smart model is unavailable, using the fast one', error.status)
-
+  // each model has a free limit of its own, and an answer from another beats none
+  let firstError: GeminiError | undefined
+  for (const next of TURNS[model]) {
+    onMethod?.(withModel(method, next, Boolean(firstError)))
     try {
-      return await askFast(true)
-    } catch (fastError) {
-      if (!(fastError instanceof GeminiError && fastError.status === 429)) throw fastError
-      // the fast one is used up, so what matters is the one that was asked for
-      if (!BRIEF.includes(error.status)) throw error
-      await new Promise((resolve) => setTimeout(resolve, SECOND_TRY_MS))
-      return askSmart()
+      return await streamChat({ ...request, model: MODEL_IDS[next] })
+    } catch (error) {
+      if (!(error instanceof GeminiError && UNAVAILABLE.includes(error.status))) throw error
+      console.error(`The ${next} model is unavailable`, error.status)
+      firstError ??= error
     }
   }
+  // none could: say what was wrong with the one that was asked for
+  throw firstError
 }

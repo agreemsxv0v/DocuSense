@@ -20,5 +20,15 @@ export const MODELS = {
 
 export type ModelChoice = keyof typeof MODELS
 
+// not in the list to pick from: it steps in when neither of those can answer.
+// It has a free limit of its own.
+export const BACKUP_MODEL = {
+  id: 'gemini-3.1-flash-lite',
+  label: 'Backup',
+  name: 'Gemini 3.1 Flash-Lite',
+} as const
+
+export type AnsweringModel = ModelChoice | 'backup'
+
 export const isModelChoice = (value: unknown): value is ModelChoice =>
   value === 'fast' || value === 'smart'

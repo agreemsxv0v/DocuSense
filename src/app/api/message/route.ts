@@ -2,6 +2,7 @@ import { db } from '@/db'
 import { asCached, CACHE_LOOKBACK, findCachedAnswer, standsAlone } from '@/lib/answer-cache'
 import { askAboutFiles } from '@/lib/ask'
 import { limitMessage } from '@/lib/limit-message'
+import { smallTalkReply } from '@/lib/small-talk'
 import { GeminiError, TIMEOUT_STATUS } from '@/lib/gemini'
 import { isAiConfigured } from '@/lib/indexing'
 import { withDuration } from '@/lib/retrieval'
@@ -51,7 +52,8 @@ export const POST = async (req: NextRequest) => {
     orderBy: { createdAt: 'desc' },
     take: !fresh && standsAlone(message) ? CACHE_LOOKBACK : HISTORY_LENGTH,
   })
-  const cached = fresh ? null : findCachedAnswer(message, latest, new Date(), model)
+  const greeting = smallTalkReply(message, Boolean(chatId))
+  const cached = fresh || greeting ? null : findCachedAnswer(message, latest, new Date(), model)
   const history = latest.slice(0, HISTORY_LENGTH).reverse()
 
   const question = await db.message.create({
@@ -76,6 +78,16 @@ export const POST = async (req: NextRequest) => {
         controller.enqueue(encoder.encode(JSON.stringify(event) + '\n'))
 
       try {
+        // "hi" or "thanks": answered here, without asking Gemini
+        if (greeting) {
+          await db.message.create({
+            data: { text: greeting, isUserMessage: false, userId, ...conversation },
+          })
+          if (hasLeft) return
+          send({ text: greeting })
+          return controller.close()
+        }
+
         // asked before: the saved answer is given again, without asking Gemini
         if (cached) {
           const method = asCached(cached.retrieval)

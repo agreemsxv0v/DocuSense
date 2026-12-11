@@ -1,5 +1,5 @@
 import { BookOpen, Cpu, ScanSearch, Timer, Zap } from 'lucide-react'
-import { MODELS } from '@/lib/models'
+import { BACKUP_MODEL, MODELS } from '@/lib/models'
 import { formatDuration, parseRetrieval } from '@/lib/retrieval'
 import FoundPassages from './FoundPassages'
 
@@ -16,6 +16,7 @@ const MethodNote = ({
 }) => {
     const { parts, ms, found, cached, model, fellBack } = parseRetrieval(retrieval)
     const Icon = parts ? ScanSearch : BookOpen
+    const answeredBy = model && (model === 'backup' ? BACKUP_MODEL : MODELS[model])
 
     return (
         <>
@@ -46,13 +47,12 @@ const MethodNote = ({
                 </span>
             )}
         </p>
-        {model && (
+        {answeredBy && (
             <p className='mt-1 flex items-start gap-1.5 text-xs text-zinc-500 dark:text-zinc-400'>
                 <Cpu className='mt-px h-3.5 w-3.5 shrink-0' />
                 <span>
-                    {fellBack ? `${MODELS.smart.label} was not available, so ` : ''}
-                    {fellBack ? MODELS[model].label : `Answered by ${MODELS[model].label}`} ({MODELS[model].name})
-                    {fellBack ? ' answered' : ''}
+                    {fellBack ? 'Your chosen model was not available, so ' : 'Answered by '}
+                    {answeredBy.label} ({answeredBy.name}){fellBack ? ' answered' : ''}
                 </span>
             </p>
         )}
