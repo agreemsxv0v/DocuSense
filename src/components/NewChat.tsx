@@ -141,7 +141,8 @@ const NewChat = ({ isSignedIn, isSubscribed, recent }: Props) => {
                                 </div>
                             )}
 
-                            <div className='flex items-end gap-1'>
+                            {/* on a phone the question gets the whole width, with the buttons under it */}
+                            <div className='flex flex-wrap items-end justify-end gap-1 sm:flex-nowrap'>
                                 <Button
                                     type='button'
                                     variant='ghost'
@@ -170,9 +171,11 @@ const NewChat = ({ isSignedIn, isSubscribed, recent }: Props) => {
                                         }
                                     }}
                                     placeholder={file ? 'Ask a question about it...' : 'Add a file, then ask...'}
-                                    className='min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-base focus-visible:ring-0 focus-visible:ring-offset-0'
+                                    className='order-first w-full min-w-0 resize-none sm:order-none sm:w-auto sm:flex-1 border-0 bg-transparent px-2 py-2 text-base focus-visible:ring-0 focus-visible:ring-offset-0'
                                 />
-                                <ModelPicker model={model} setModel={setModel} />
+                                <div className='mr-auto sm:mr-0'>
+                                    <ModelPicker model={model} setModel={setModel} />
+                                </div>
                                 {voice.isSupported && (
                                     <Button
                                         type='button'

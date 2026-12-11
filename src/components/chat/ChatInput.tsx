@@ -65,8 +65,9 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                 Writing down what you said...
                             </p>
                         ) : null}
-                        {/* one bar holding the question and its buttons */}
-                        <div className='flex items-end gap-1 rounded-[1.75rem] border border-zinc-300 bg-white py-1.5 pl-2 pr-1.5 shadow-sm transition-colors focus-within:border-blue-500 dark:border-zinc-700 dark:bg-zinc-900'>
+                        {/* one bar holding the question and its buttons. On a phone the question
+                            gets the whole width, with the buttons under it */}
+                        <div className='flex flex-wrap items-end justify-end gap-1 rounded-[1.75rem] sm:flex-nowrap border border-zinc-300 bg-white py-1.5 pl-2 pr-1.5 shadow-sm transition-colors focus-within:border-blue-500 dark:border-zinc-700 dark:bg-zinc-900'>
                             <Textarea
                                 disabled={isDisabled}
                                 rows={1}
@@ -91,10 +92,12 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                     }
                                 }}
                                 placeholder='Ask a question...'
-                                className='min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-base sm:text-sm focus-visible:ring-0 focus-visible:ring-offset-0 scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch'
+                                className='w-full min-w-0 resize-none sm:w-auto sm:flex-1 border-0 bg-transparent px-2 py-1.5 text-base sm:text-sm focus-visible:ring-0 focus-visible:ring-offset-0 scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch'
                             />
 
-                            <ModelPicker model={model} setModel={setModel} />
+                            <div className='mr-auto sm:mr-0'>
+                                <ModelPicker model={model} setModel={setModel} />
+                            </div>
 
                             {voice.isSupported ? (
                                 <Button
