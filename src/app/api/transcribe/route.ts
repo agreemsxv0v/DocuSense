@@ -1,4 +1,5 @@
 import { GeminiError } from '@/lib/gemini'
+import { limitMessage } from '@/lib/limit-message'
 import { MAX_AUDIO_BYTES, transcribe } from '@/lib/transcribe'
 import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server'
 import { NextRequest } from 'next/server'
@@ -31,7 +32,7 @@ export const POST = async (req: NextRequest) => {
     const isRateLimit = error instanceof GeminiError && error.status === 429
     return new Response(
       isRateLimit
-        ? 'The free Gemini limit was reached. Wait a minute and try again.'
+        ? limitMessage(error.message)
         : 'Could not turn your voice into text. Please try again.',
       { status: isRateLimit ? 429 : 502 }
     )

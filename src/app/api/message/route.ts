@@ -1,6 +1,7 @@
 import { db } from '@/db'
 import { asCached, CACHE_LOOKBACK, findCachedAnswer, standsAlone } from '@/lib/answer-cache'
 import { askAboutFiles } from '@/lib/ask'
+import { limitMessage } from '@/lib/limit-message'
 import { GeminiError, TIMEOUT_STATUS } from '@/lib/gemini'
 import { isAiConfigured } from '@/lib/indexing'
 import { withDuration } from '@/lib/retrieval'
@@ -146,7 +147,7 @@ export const POST = async (req: NextRequest) => {
         const isTimeout = error instanceof GeminiError && error.status === TIMEOUT_STATUS
         send({
           error: isRateLimit
-            ? 'The free Gemini limit was reached. Wait a minute and try again.'
+            ? limitMessage(error.message)
             : isTimeout
               ? 'Gemini did not answer in time. Please ask again.'
               : 'Could not get an answer. Check the server log for details.',
