@@ -20,6 +20,7 @@ import { matchJob } from "@/lib/job-match";
 import { looksLikeResume } from "@/lib/resume";
 import { today } from "@/lib/ask";
 import { GeminiError } from "@/lib/gemini";
+import { limitMessage } from '@/lib/limit-message'
 import { MAX_JOB_LENGTH, MIN_JOB_LENGTH } from "@/config/job-match";
 import { MAX_CHAT_FILES, MIN_CHAT_FILES } from "@/config/chat";
 
@@ -358,7 +359,7 @@ export const appRouter = router({
         throw new TRPCError({
           code: 'INTERNAL_SERVER_ERROR',
           message: isRateLimit
-            ? 'The free Gemini limit was reached. Wait a minute and try again.'
+            ? limitMessage(error.message)
             : 'Could not compare them. Please try again.',
         })
       }
