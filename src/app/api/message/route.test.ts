@@ -130,30 +130,42 @@ describe('POST /api/message', () => {
       expect(savedAs()).toMatch(/^full;model=fast;fallback;ms=\d+$/)
     })
 
-    const askSmart = async () => events(await ask({ fileId: 'f1', message: 'What is this?', model: 'smart' }))
-    const usedUp = () => new m.GeminiError('GenerateRequestsPerDayPerProjectPerModel', 429)
+    const askWith = async (model: string) =>
+      events(await ask({ fileId: 'f1', message: 'What is this?', model }))
+    const refuse = (status: number) => new m.GeminiError('no', status)
 
-    it('tries the smart one again when it was busy and the fast one is used up', async () => {
-      m.streamChat
-        .mockRejectedValueOnce(new m.GeminiError('busy', 503))
-        .mockRejectedValueOnce(usedUp())
-        .mockImplementation(answering)
-      const list = await askSmart()
+    it('uses the backup when both the chosen ones cannot answer', async () => {
+      m.streamChat.mockRejectedValueOnce(refuse(504)).mockRejectedValueOnce(refuse(429)).mockImplementation(answering)
+      const list = await askWith('smart')
 
       expect(list.some((e) => 'error' in e)).toBe(false)
-      expect(m.streamChat.mock.calls[2]![0].model).toBe('gemini-3.8-flash')
-      expect(savedAs()).toMatch(/^full;model=smart;ms=\d+$/)
-    }, 10_000)
+      expect(m.streamChat.mock.calls[2]![0].model).toBe('gemini-3.1-flash-lite')
+      expect(savedAs()).toMatch(/^full;model=backup;fallback;ms=\d+$/)
+    })
 
-    it('says the smart one is busy, not that the fast one is used up', async () => {
-      m.streamChat
-        .mockRejectedValueOnce(new m.GeminiError('busy', 503))
-        .mockRejectedValueOnce(usedUp())
-        .mockRejectedValueOnce(new m.GeminiError('busy', 503))
-      const list = await askSmart()
+    it('uses the backup first when the fast one is used up', async () => {
+      m.streamChat.mockRejectedValueOnce(refuse(429)).mockImplementation(answering)
+      await askWith('fast')
 
+      expect(m.streamChat.mock.calls[1]![0].model).toBe('gemini-3.1-flash-lite')
+    })
+
+    it('says what was wrong with the chosen one when none can answer', async () => {
+      m.streamChat.mockRejectedValueOnce(refuse(503)).mockRejectedValue(refuse(429))
+      const list = await askWith('smart')
+
+      expect(m.streamChat).toHaveBeenCalledTimes(3)
       expect(list.at(-1).error).toMatch(/very busy/)
-    }, 10_000)
+    })
+  })
+
+  it('answers a greeting at once, without asking Gemini', async () => {
+    const list = await events(await ask({ fileId: 'f1', message: 'hii' }))
+
+    expect(list).toEqual([{ text: 'Hello! What would you like to know about your document?' }])
+    expect(m.streamChat).not.toHaveBeenCalled()
+    expect(m.getContext).not.toHaveBeenCalled()
+    expect(m.createMessage).toHaveBeenCalledTimes(2)
   })
 
   describe('a question asked before', () => {
