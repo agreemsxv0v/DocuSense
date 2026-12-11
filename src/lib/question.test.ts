@@ -43,3 +43,10 @@ describe('needsCalculation', () => {
     'Who is the chief executive officer?',
   ])('is false for %s', (question) => expect(needsCalculation(question)).toBe(false))
 })
+
+describe('asking for a file', () => {
+  it('does not take "word" for a misspelled "work"', async () => {
+    const { findLikelyTypos } = await import('./question')
+    expect(findLikelyTypos('can you give me summary in word format', 'How networks work. A form of data.')).toEqual([])
+  })
+})

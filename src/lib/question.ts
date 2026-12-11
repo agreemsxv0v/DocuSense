@@ -26,7 +26,8 @@ const hasSubject = (question: string) =>
 const QUESTION_WORDS = new Set(
   `what when where which whom whose with will would does have this that these those them they their
   there then than from been were also into your need much many make made take give gets name show
-  tell mean said says used uses work like some more most just only very here`.split(/\s+/)
+  tell mean said says used uses work like some more most just only very here
+  word docx file files format excel download create convert`.split(/\s+/)
 )
 
 /** True when one added, removed, changed or swapped letter turns a into b. */
