@@ -1,6 +1,7 @@
 // Minimal client for the Gemini REST API
 
 import { MODELS } from './models'
+import { RESTART } from './restart'
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models'
 
@@ -23,6 +24,10 @@ const PATIENT: Retry = { times: 4, delayMs: 20_000, maxDelayMs: 60_000 }
 export const TIMEOUT_STATUS = 504
 // how long to wait for Gemini to start answering, and between two pieces of an answer
 export const ANSWER_WAIT_MS = 60_000
+// how often an answer that breaks off is asked for again, and the breath before it,
+// which is longer the second time as a busy spell takes a moment to pass
+export const RESTARTS = 2
+export const RESTART_DELAY_MS = 1_000
 
 export class GeminiError extends Error {
   constructor(public status: number, message: string) {
@@ -120,6 +125,8 @@ export type ChatTurn = { role: 'user' | 'model'; text: string }
 
 /**
  * Streams the reply as plain text and calls onComplete with the whole answer.
+ * An overloaded model can break off halfway; it is then asked again, and RESTART
+ * in the stream says to drop what came before.
  * With canRunCode, Gemini may write and run code, so totals and counts are
  * calculated instead of guessed: the small model adds long columns wrongly.
  */
@@ -137,19 +144,23 @@ export const streamChat = async ({
   canRunCode?: boolean
   model?: string
 }) => {
-  const response = await request(
-    `${model}:streamGenerateContent?alt=sse`,
-    {
-      systemInstruction: { parts: [{ text: system }] },
-      contents: turns.map(({ role, text }) => ({ role, parts: [{ text }] })),
-      generationConfig: { temperature: 0 },
-      ...(canRunCode && { tools: [{ codeExecution: {} }] }),
-    },
-    QUICK,
-    ANSWER_WAIT_MS
-  )
+  const open = async () => {
+    const response = await request(
+      `${model}:streamGenerateContent?alt=sse`,
+      {
+        systemInstruction: { parts: [{ text: system }] },
+        contents: turns.map(({ role, text }) => ({ role, parts: [{ text }] })),
+        generationConfig: { temperature: 0 },
+        ...(canRunCode && { tools: [{ codeExecution: {} }] }),
+      },
+      QUICK,
+      ANSWER_WAIT_MS
+    )
+    return response.body!.getReader()
+  }
 
-  const reader = response.body!.getReader()
+  let reader = await open()
+  let restarts = 0
   const decoder = new TextDecoder()
   const encoder = new TextEncoder()
   let buffer = ''
@@ -200,6 +211,28 @@ export const streamChat = async ({
           answer += text
           controller.enqueue(encoder.encode(text))
           sent = true
+        }
+
+        // no reason given means it broke off rather than finished
+        if (done && !finishReason && restarts < RESTARTS) {
+          restarts++
+          console.error(`The answer broke off, asking again (${restarts} of ${RESTARTS})`)
+          await new Promise((resolve) => setTimeout(resolve, RESTART_DELAY_MS * restarts ** 2))
+          if (isCancelled) return
+          // if it cannot be asked again, the half answer is still worth keeping
+          const again = await open().catch((error) => {
+            console.error('Could not ask again', error)
+            return null
+          })
+          if (again) {
+            // Stop was pressed while asking
+            if (isCancelled) return again.cancel()
+            reader = again
+            answer = ''
+            buffer = ''
+            controller.enqueue(encoder.encode(RESTART))
+            return
+          }
         }
 
         if (done) {

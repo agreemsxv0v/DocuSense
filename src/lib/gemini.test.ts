@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ANSWER_WAIT_MS, GeminiError, streamChat, TIMEOUT_STATUS } from './gemini'
+import { ANSWER_WAIT_MS, GeminiError, RESTART_DELAY_MS, RESTARTS, streamChat, TIMEOUT_STATUS } from './gemini'
+import { latestAttempt, RESTART } from './restart'
 
-const sse = (text: string) =>
-  new TextEncoder().encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] })}\n\n`)
+const sse = (text: string, finishReason?: string) =>
+  new TextEncoder().encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, finishReason }] })}\n\n`)
 
 describe('waiting for Gemini', () => {
   beforeEach(() => {
@@ -79,7 +80,7 @@ describe('waiting for Gemini', () => {
   })
 
   it('does not cut an answer that keeps arriving', async () => {
-    const chunks = [sse('a'), sse('b')]
+    const chunks = [sse('a'), sse('b', 'STOP')]
     const body = new ReadableStream<Uint8Array>({
       pull(controller) {
         const next = chunks.shift()
@@ -100,30 +101,65 @@ describe('waiting for Gemini', () => {
 })
 
 describe('a reply that is cut off', () => {
-  beforeEach(() => vi.stubEnv('GEMINI_API_KEY', 'key'))
-  afterEach(() => vi.unstubAllGlobals())
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.stubEnv('GEMINI_API_KEY', 'key')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
 
-  const run = async (...events: object[]) => {
-    const body = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('')
-    vi.stubGlobal('fetch', async () => new Response(body, { status: 200 }))
+  /** Each list is what one request gets back; the last one is repeated. A number is a refusal. */
+  const serve = async (...replies: (object[] | number)[]) => {
+    let requests = 0
+    const fetch = vi.fn(async (): Promise<Response> => {
+      const reply = replies[Math.min(requests++, replies.length - 1)]!
+      if (typeof reply === 'number') return new Response('no', { status: reply })
+      return new Response(reply.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''))
+    })
+    vi.stubGlobal('fetch', fetch)
     const onComplete = vi.fn(async (_answer: string, _isCutOff: boolean) => {})
-    const reader = (await streamChat({ system: 's', turns: [], onComplete })).getReader()
-    while (!(await reader.read()).done) {}
-    return onComplete.mock.calls[0]
+    const reading = new Response(await streamChat({ system: 's', turns: [], onComplete })).text()
+    await vi.advanceTimersByTimeAsync(RESTART_DELAY_MS * (1 + 4))
+    return { streamed: await reading, saved: onComplete.mock.calls[0], requests }
   }
+  const overload = { error: { code: 503 } }
   const piece = (text: string, finishReason?: string) => ({
     candidates: [{ content: { parts: [{ text }] }, finishReason }],
   })
 
   it('is whole when the model says it finished', async () => {
-    expect(await run(piece('Hello '), piece('there', 'STOP'))).toEqual(['Hello there', false])
+    const { saved, requests } = await serve([piece('Hello '), piece('there', 'STOP')])
+    expect(requests).toBe(1)
+    expect(saved).toEqual(['Hello there', false])
   })
 
-  it('is cut off when an overload error arrives in the middle', async () => {
-    expect(await run(piece('Hello '), { error: { code: 503 } })).toEqual(['Hello ', true])
+  it('is asked again when an overload breaks it off, and starts over', async () => {
+    const { streamed, saved, requests } = await serve([piece('Hello '), overload], [piece('Hello there', 'STOP')])
+    expect(requests).toBe(2)
+    expect(streamed).toBe(`Hello ${RESTART}Hello there`)
+    expect(latestAttempt(streamed)).toBe('Hello there')
+    expect(saved).toEqual(['Hello there', false])
   })
 
-  it('is cut off when the model ran out of room', async () => {
-    expect(await run(piece('Hello ', 'MAX_TOKENS'))).toEqual(['Hello ', true])
+  it('is cut off when it keeps breaking off', async () => {
+    const { saved, requests } = await serve([piece('Hello '), overload])
+    expect(requests).toBe(RESTARTS + 1)
+    expect(saved).toEqual(['Hello ', true])
+  })
+
+  it('keeps the half answer when it cannot be asked again', async () => {
+    const { streamed, saved } = await serve([piece('Hello '), overload], 400)
+    expect(streamed).toBe('Hello ')
+    expect(saved).toEqual(['Hello ', true])
+  })
+
+  it('is cut off, and not asked again, when the model ran out of room', async () => {
+    const { saved, requests } = await serve([piece('Hello ', 'MAX_TOKENS')])
+    expect(requests).toBe(1)
+    expect(saved).toEqual(['Hello ', true])
   })
 })

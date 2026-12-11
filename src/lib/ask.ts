@@ -12,6 +12,7 @@ import { closeOpenBlock, summarizeExports, verifyExports } from './export'
 import { getExtension, readSheets } from './documents'
 import { fillRows, hasRowsRequest, ROWS_INSTRUCTION } from './table-rows'
 import { splitQuotes, verifyQuotes } from './quotes'
+import { removeCitations } from './citations'
 import type { ChatStep } from '@/types/chat'
 
 type StoredFile = { id: string; name: string; url: string; extractedText?: string | null }
@@ -104,7 +105,7 @@ export const askAboutFiles = async ({
     ],
     onComplete: async (answer, isCutOff) => {
       let checked = verifyExports(
-        verifyQuotes(isCutOff ? closeOpenBlock(answer) : answer, context.text),
+        verifyQuotes(removeCitations(isCutOff ? closeOpenBlock(answer) : answer), context.text),
         context.text,
         message
       )
