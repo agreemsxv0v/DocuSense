@@ -1,11 +1,11 @@
 // Files the user asked for in the chat, such as "give me this as a PDF".
 //
 // The model writes the content of the file between markers, in markdown for a PDF
-// and as comma separated rows for a CSV:
-//   [[PDF: Title]] ... [[/PDF]]      [[CSV: name]] ... [[/CSV]]
+// or a Word document, and as comma separated rows for a CSV:
+//   [[PDF: Title]] ... [[/PDF]]   [[WORD: Title]] ... [[/WORD]]   [[CSV: name]] ... [[/CSV]]
 // The page shows a download button for it instead of the raw text.
 
-export type ExportKind = 'pdf' | 'csv'
+export type ExportKind = 'pdf' | 'word' | 'csv'
 
 export type ExportFile = {
   kind: ExportKind
@@ -17,11 +17,15 @@ export type ExportFile = {
   unverified: string[]
 }
 
-const OPEN = /\[\[(PDF|CSV):[ \t]*([^\]\n]*?)[ \t]*\]\]/i
+const OPEN = /\[\[(PDF|WORD|CSV):[ \t]*([^\]\n]*?)[ \t]*\]\]/i
 // a marker that is still arriving
-const PARTIAL_OPEN = /\[\[?(?:(?:P(?:D(?:F)?)?|C(?:S(?:V)?)?)(?::[^\]\n]*\]?)?)?$/i
+const PARTIAL_OPEN = /\[\[?(?:(?:P(?:D(?:F)?)?|W(?:O(?:R(?:D)?)?)?|C(?:S(?:V)?)?)(?::[^\]\n]*\]?)?)?$/i
 
-const DEFAULT_TITLES: Record<ExportKind, string> = { pdf: 'DocuSense answer', csv: 'DocuSense table' }
+const DEFAULT_TITLES: Record<ExportKind, string> = {
+  pdf: 'DocuSense answer',
+  word: 'DocuSense answer',
+  csv: 'DocuSense table',
+}
 
 /** Takes the file blocks out of an answer. What is left is the text to show in the chat. */
 export const splitExports = (answer: string): { text: string; files: ExportFile[] } => {
@@ -169,7 +173,7 @@ export const findUnverified = (text: string, source: string, question = '') => {
   return missing.slice(0, MAX_UNVERIFIED).map((term) => term.replace(/[|\]]/g, ''))
 }
 
-const WHOLE_BLOCK = /(\[\[(PDF|CSV):([^\]\n]*)\]\])([\s\S]*?)\[\[\/\2((?:\|[^\]|\n]*)*)\]\]/gi
+const WHOLE_BLOCK = /(\[\[(PDF|WORD|CSV):([^\]\n]*)\]\])([\s\S]*?)\[\[\/\2((?:\|[^\]|\n]*)*)\]\]/gi
 
 /** Notes in each finished file which of its names and numbers are not in the document. */
 export const verifyExports = (answer: string, source: string, question = '') =>

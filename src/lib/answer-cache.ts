@@ -30,6 +30,8 @@ const COMPLAINT = /\b(wrong|incorrect|mistake|not (correct|right|true)|that'?s n
 // these did not give what was asked for
 const FAILED = ['[[QUOTE|no|', 'This reply was cut off', 'could not be copied from your spreadsheet']
 
+const ASKS_FOR_WORD = /\b(docx?|word (document|doc|file))\b/i
+
 const plain = (question: string) =>
   question.toLowerCase().replace(/\s+/g, ' ').replace(/[\s?.!]+$/, '').trim()
 
@@ -79,7 +81,9 @@ export const findCachedAnswer = (
     const age = now.getTime() - answer.createdAt.getTime()
     const isStale =
       age > KEPT_FOR_MS || (CHANGES_WITH_TIME.test(question) && day(answer.createdAt) !== day(now))
-    if (isStale || !answer.retrieval || FAILED.some((sign) => answer.text.includes(sign))) return null
+    // saved before Word files could be made
+    const missedFile = ASKS_FOR_WORD.test(question) && !answer.text.includes('[[WORD:')
+    if (isStale || missedFile || !answer.retrieval || FAILED.some((sign) => answer.text.includes(sign))) return null
 
     return { text: answer.text, retrieval: answer.retrieval }
   }

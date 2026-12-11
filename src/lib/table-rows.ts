@@ -21,7 +21,7 @@ type Wanted = {
 /** Added to a question about a spreadsheet that may want a file. */
 export const ROWS_INSTRUCTION = `
 
-(If this asks for a file that lists rows of a spreadsheet, do not type the rows and do not run code to produce them. Between the PDF or CSV markers write this one line instead, and the app copies every matching row from the spreadsheet:
+(If this asks for a file that lists rows of a spreadsheet, do not type the rows and do not run code to produce them. Between the PDF, WORD or CSV markers write this one line instead, and the app copies every matching row from the spreadsheet:
 [[ROWS: {"columns":["Name","City"],"where":[{"column":"City","op":"=","value":"Pune"}],"sortBy":"Name","descending":false,"limit":10}]]
 Use the spreadsheet's own column names. Leave out "where", "sortBy", "descending" and "limit" unless asked for. "op" is one of = != > < >= <= contains. With several files or sheets add "file" or "sheet". A file of totals or other calculated figures is written out as usual.)`
 
@@ -109,7 +109,9 @@ export const fillRows = (answer: string, files: SpreadsheetFile[]) => {
   const filled = answer.replace(ROWS_LINE, (_line, json: string, offset: number) => {
     // which kind of file this line is inside
     const before = answer.slice(0, offset)
-    const isCsv = before.lastIndexOf('[[CSV:') > before.lastIndexOf('[[PDF:')
+    const isCsv =
+      before.lastIndexOf('[[CSV:') >
+      Math.max(before.lastIndexOf('[[PDF:'), before.lastIndexOf('[[WORD:'))
     try {
       const { header, rows } = selectRows(files, JSON.parse(json))
       counts.push(rows.length)

@@ -9,26 +9,40 @@ import { saveFile } from '@/lib/save-file'
 // so its size appears once it is downloaded
 const SIZE_UP_FRONT = 200_000
 
+const KINDS = {
+    pdf: { label: 'PDF', description: 'PDF document', extension: 'pdf', type: 'application/pdf' },
+    word: {
+        label: 'Word document',
+        description: 'Word document',
+        extension: 'docx',
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    },
+    csv: { label: 'CSV', description: 'CSV spreadsheet', extension: 'csv', type: 'text/csv;charset=utf-8' },
+}
 
 /** Download button for a file the user asked for, showing how big it is. */
 const ExportButton = ({ file, source, isMultiFile }: { file: ExportFile; source?: string; isMultiFile?: boolean }) => {
     const [isWorking, setIsWorking] = useState(false)
     const [failed, setFailed] = useState(false)
-    const isPdf = file.kind === 'pdf'
-    const Icon = isPdf ? FileText : Sheet
+    const { kind } = file
+    const { label, description, extension, type } = KINDS[kind]
+    const Icon = kind === 'csv' ? Sheet : FileText
     const [size, setSize] = useState<number | null>(null)
     // built once, for both showing the size and downloading
-    const built = useRef<{ from: string; content: Uint8Array | string }>()
+    const built = useRef<{ from: string; content: BlobPart }>()
     const { title, body, isComplete } = file
 
     const build = useCallback(async () => {
-        const from = [isPdf, title, body, source].join('\n')
+        const from = [kind, title, body, source].join('\n')
         if (built.current?.from !== from) {
-            let content: Uint8Array | string
-            if (isPdf) {
+            let content: BlobPart
+            if (kind === 'pdf') {
                 // loaded now, as most chats never need it
                 const { makePdf } = await import('@/lib/make-pdf')
                 content = await makePdf({ title, markdown: body, source })
+            } else if (kind === 'word') {
+                const { makeDocx } = await import('@/lib/make-docx')
+                content = await makeDocx({ title, markdown: body, source })
             } else {
                 // the byte order mark makes Excel read accents correctly
                 content = '\uFEFF' + body + '\n'
@@ -38,7 +52,7 @@ const ExportButton = ({ file, source, isMultiFile }: { file: ExportFile; source?
         const { content } = built.current
         setSize(new Blob([content]).size)
         return content
-    }, [isPdf, title, body, source])
+    }, [kind, title, body, source])
 
     useEffect(() => {
         if (!isComplete || body.length > SIZE_UP_FRONT) return
@@ -50,7 +64,7 @@ const ExportButton = ({ file, source, isMultiFile }: { file: ExportFile; source?
         return (
             <div className='mt-2 flex items-center gap-2 rounded-md border border-zinc-300 bg-white/60 px-3 py-2 text-sm text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900/60 dark:text-zinc-300'>
                 <Loader2 className='h-4 w-4 animate-spin' />
-                Preparing your {isPdf ? 'PDF' : 'CSV'}...
+                Preparing your {label}...
             </div>
         )
     }
@@ -61,8 +75,7 @@ const ExportButton = ({ file, source, isMultiFile }: { file: ExportFile; source?
         try {
             const name = fileNameFor(file.title)
             const content = await build()
-            if (isPdf) await saveFile(content, 'application/pdf', `${name}.pdf`)
-            else await saveFile(content, 'text/csv;charset=utf-8', `${name}.csv`)
+            await saveFile(content, type, `${name}.${extension}`)
         } catch (error) {
             console.error('Could not make the file', error)
             setFailed(true)
@@ -82,7 +95,7 @@ const ExportButton = ({ file, source, isMultiFile }: { file: ExportFile; source?
                 <span className='min-w-0 flex-1'>
                     <span className='block truncate font-medium'>{file.title}</span>
                     <span className='block text-xs text-zinc-500 dark:text-zinc-400'>
-                        {isPdf ? 'PDF document' : 'CSV spreadsheet'}
+                        {description}
                         {size !== null && ` · ${formatSize(size)}`}
                     </span>
                 </span>
