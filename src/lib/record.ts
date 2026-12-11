@@ -91,18 +91,60 @@ export const encodeWav = (samples: Float32Array, rate = SAMPLE_RATE) => {
 }
 
 /**
+ * Reports how loud the microphone is, to draw it. Only for looks, so it stays
+ * quiet if the microphone cannot be had. Returns a function that lets it go.
+ */
+export const meter = (onLevel: (level: number) => void) => {
+  let stream: MediaStream | null = null
+  let context: AudioContext | null = null
+  let timer: ReturnType<typeof setInterval> | undefined
+  let isOver = false
+
+  const begin = async () => {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    if (isOver) return stream.getTracks().forEach((track) => track.stop())
+    context = new AudioContext()
+    await context.resume()
+    if (isOver) return
+    const analyser = context.createAnalyser()
+    context.createMediaStreamSource(stream).connect(analyser)
+    const wave = new Float32Array(analyser.fftSize)
+    timer = setInterval(() => {
+      analyser.getFloatTimeDomainData(wave)
+      onLevel(loudnessOf(wave))
+    }, CHECK_EVERY_MS)
+  }
+
+  begin().catch((error) => console.warn('No sound level to show', error))
+
+  return () => {
+    isOver = true
+    clearInterval(timer)
+    stream?.getTracks().forEach((track) => track.stop())
+    context?.close().catch(() => {})
+    context = null
+  }
+}
+
+/**
  * Records until a pause, or until stop() is called. `onDone` gets the WAV file;
  * `onError` the same kind of word the browser's own speech-to-text uses.
- * `onEnd` always comes first, when the microphone is let go.
+ * `onEnd` always comes first, when the microphone is let go. `onStopped` comes
+ * just before it when there is a recording to send, and `onLevel` reports how
+ * loud it is while recording.
  */
 export const record = ({
   onDone,
   onError,
   onEnd,
+  onStopped,
+  onLevel,
 }: {
   onDone: (wav: Uint8Array) => void
   onError: (error: string) => void
   onEnd: () => void
+  onStopped?: () => void
+  onLevel?: (level: number) => void
 }) => {
   let recorder: MediaRecorder | null = null
   let context: AudioContext | null = null
@@ -157,6 +199,7 @@ export const record = ({
     recorder.ondataavailable = (event) => pieces.push(event.data)
     recorder.onstop = async () => {
       if (isDropped) return
+      onStopped?.()
       release()
       try {
         const audio = await context!.decodeAudioData(await new Blob(pieces).arrayBuffer())
@@ -175,7 +218,9 @@ export const record = ({
     const startedAt = Date.now()
     timer = setInterval(() => {
       analyser.getFloatTimeDomainData(wave)
-      const state = check(loudnessOf(wave), Date.now() - startedAt)
+      const loudness = loudnessOf(wave)
+      onLevel?.(loudness)
+      const state = check(loudness, Date.now() - startedAt)
       if (state === 'finished') stop()
       if (state === 'silent') {
         cancel()

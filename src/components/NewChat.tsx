@@ -10,6 +10,7 @@ import { returnToChatAfterSignIn, saveQuestion } from '@/lib/pending-question'
 import { cn } from '@/lib/utils'
 import ModelPicker from './chat/ModelPicker'
 import { useVoiceInput } from './chat/useVoiceInput'
+import VoicePanel from './chat/VoicePanel'
 import FileIcon from './FileIcon'
 import StepList from './StepList'
 import { Button } from './ui/button'
@@ -17,6 +18,7 @@ import { Progress } from './ui/progress'
 import { Textarea } from './ui/textarea'
 import { useFileUpload } from './useFileUpload'
 import { useModelChoice } from './useModelChoice'
+import { useTallBox } from './useTallBox'
 
 type Props = {
     isSignedIn: boolean
@@ -34,6 +36,7 @@ const NewChat = ({ isSignedIn, isSubscribed, recent }: Props) => {
     const [question, setQuestion] = useState('')
     const [model, setModel] = useModelChoice()
     const voice = useVoiceInput(question, setQuestion)
+    const { isTall, onHeightChange } = useTallBox(question)
     /** set once the file is saved */
     const [fileId, setFileId] = useState<string | null>(null)
     /** send was pressed: the chat opens as soon as the file is saved */
@@ -109,6 +112,7 @@ const NewChat = ({ isSignedIn, isSubscribed, recent }: Props) => {
                         {...getRootProps()}
                         className='flex min-h-[calc(100dvh-3.5rem)] flex-col items-center px-4 pb-12 pt-[12vh]'>
                         <input {...getInputProps()} />
+                        <VoicePanel voice={voice} />
 
                         <h1 className='max-w-2xl text-center text-3xl font-bold sm:text-4xl'>
                             What do you want to <span className='text-blue-600'>ask about?</span>
@@ -141,8 +145,9 @@ const NewChat = ({ isSignedIn, isSubscribed, recent }: Props) => {
                                 </div>
                             )}
 
-                            {/* on a phone the question gets the whole width, with the buttons under it */}
-                            <div className='flex flex-wrap items-end justify-end gap-1 sm:flex-nowrap'>
+                            {/* on a phone, and for a long question, the text gets the whole width
+                                with the buttons under it */}
+                            <div className={cn('flex flex-wrap items-end justify-end gap-1', !isTall && 'sm:flex-nowrap')}>
                                 <Button
                                     type='button'
                                     variant='ghost'
@@ -156,6 +161,7 @@ const NewChat = ({ isSignedIn, isSubscribed, recent }: Props) => {
                                 <Textarea
                                     rows={1}
                                     maxRows={5}
+                                    onHeightChange={onHeightChange}
                                     value={question}
                                     disabled={wantsChat}
                                     onChange={(e) => {
@@ -171,24 +177,23 @@ const NewChat = ({ isSignedIn, isSubscribed, recent }: Props) => {
                                         }
                                     }}
                                     placeholder={file ? 'Ask a question about it...' : 'Add a file, then ask...'}
-                                    className='order-first w-full min-w-0 resize-none sm:order-none sm:w-auto sm:flex-1 border-0 bg-transparent px-2 py-2 text-base focus-visible:ring-0 focus-visible:ring-offset-0'
+                                    className={cn(
+                                        'order-first w-full min-w-0 resize-none border-0 bg-transparent px-2 py-2 text-base focus-visible:ring-0 focus-visible:ring-offset-0',
+                                        !isTall && 'sm:order-none sm:w-auto sm:flex-1'
+                                    )}
                                 />
-                                <div className='mr-auto sm:mr-0'>
+                                <div className={cn('mr-auto', !isTall && 'sm:mr-0')}>
                                     <ModelPicker model={model} setModel={setModel} />
                                 </div>
                                 {voice.isSupported && (
                                     <Button
                                         type='button'
                                         variant='ghost'
-                                        disabled={wantsChat || voice.isWriting}
-                                        aria-label={voice.isListening ? 'stop listening' : 'speak your question'}
-                                        aria-pressed={voice.isListening}
-                                        title={voice.isListening ? 'Stop listening' : 'Speak your question'}
-                                        onClick={voice.isListening ? voice.stop : voice.start}
-                                        className={cn(
-                                            'h-10 w-10 shrink-0 rounded-full p-0',
-                                            voice.isListening && 'animate-pulse bg-red-600 text-white hover:bg-red-700 hover:text-white'
-                                        )}>
+                                        disabled={wantsChat}
+                                        aria-label='speak your question'
+                                        title='Speak your question'
+                                        onClick={voice.start}
+                                        className='h-10 w-10 shrink-0 rounded-full p-0'>
                                         <Mic className='h-4 w-4' />
                                     </Button>
                                 )}
@@ -209,17 +214,6 @@ const NewChat = ({ isSignedIn, isSubscribed, recent }: Props) => {
                                 )}
                             </div>
                         </div>
-
-                        {voice.isListening && (
-                            <p role='status' className='mt-3 text-xs text-red-600 dark:text-red-400'>
-                                Listening... it stops when you pause.
-                            </p>
-                        )}
-                        {voice.isWriting && (
-                            <p role='status' className='mt-3 text-xs text-blue-600 dark:text-blue-400'>
-                                Writing down what you said...
-                            </p>
-                        )}
 
                         {isBusy && (
                             <div className='mt-5 flex w-full max-w-xs flex-col items-center gap-2'>
