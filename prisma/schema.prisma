@@ -93,3 +93,16 @@ model Chat {
 
   @@index([userId])
 }
+
+// requests sent to each Gemini model in a day, for the /usage command
+model GeminiUsage {
+  // the date in California, where Google's day starts
+  day   String
+  model String
+  count Int    @default(0)
+  // Gemini's daily limit, learnt when it is reached
+  limit    Int?
+  isUsedUp Boolean @default(false)
+
+  @@id([day, model])
+}

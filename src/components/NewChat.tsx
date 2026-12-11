@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import ModelPicker from './chat/ModelPicker'
 import { useVoiceInput } from './chat/useVoiceInput'
 import VoicePanel from './chat/VoicePanel'
+import { useUsageCommand } from './chat/useUsageCommand'
 import FileIcon from './FileIcon'
 import StepList from './StepList'
 import { Button } from './ui/button'
@@ -37,6 +38,7 @@ const NewChat = ({ isSignedIn, isSubscribed, recent }: Props) => {
     const [model, setModel] = useModelChoice()
     const voice = useVoiceInput(question, setQuestion)
     const { isTall, onHeightChange } = useTallBox(question)
+    const usage = useUsageCommand(question, () => setQuestion(''))
     /** set once the file is saved */
     const [fileId, setFileId] = useState<string | null>(null)
     /** send was pressed: the chat opens as soon as the file is saved */
@@ -97,6 +99,8 @@ const NewChat = ({ isSignedIn, isSubscribed, recent }: Props) => {
             {({ getRootProps, getInputProps, open, isDragActive }) => {
                 const send = () => {
                     if (!isSignedIn) return signIn()
+                    // a command, not a question for the document
+                    if (usage.run()) return
                     if (!file) return open()
                     // nothing to chat about until the upload has finished
                     if (isBusy) return
@@ -113,6 +117,7 @@ const NewChat = ({ isSignedIn, isSubscribed, recent }: Props) => {
                         className='flex min-h-[calc(100dvh-3.5rem)] flex-col items-center px-4 pb-12 pt-[12vh]'>
                         <input {...getInputProps()} />
                         <VoicePanel voice={voice} />
+                        {usage.dialog}
 
                         <h1 className='max-w-2xl text-center text-3xl font-bold sm:text-4xl'>
                             What do you want to <span className='text-blue-600'>ask about?</span>
@@ -214,6 +219,8 @@ const NewChat = ({ isSignedIn, isSubscribed, recent }: Props) => {
                                 )}
                             </div>
                         </div>
+
+                        {isSignedIn && usage.hint && <div className='mt-3'>{usage.hint}</div>}
 
                         {isBusy && (
                             <div className='mt-5 flex w-full max-w-xs flex-col items-center gap-2'>

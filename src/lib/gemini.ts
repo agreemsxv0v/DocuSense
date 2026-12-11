@@ -2,6 +2,7 @@
 
 import { MODELS } from './models'
 import { RESTART } from './restart'
+import { recordUsage } from './usage'
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models'
 
@@ -59,11 +60,21 @@ const request = async (path: string, body: unknown, retry: Retry, waitMs?: numbe
       clearTimeout(timer)
     }
 
-    if (response.ok) return response
+    // answers count towards the limit that /usage shows; embeddings have their own
+    const [model, action] = path.split(':') as [string, string]
+    const isCounted = /generatecontent/i.test(action)
+
+    if (response.ok) {
+      if (isCounted) await recordUsage(model)
+      return response
+    }
 
     // the free tier limits use per minute, so wait and try again
     const retryable = response.status === 429 || response.status === 503
     const details = await response.text()
+    if (isCounted && response.status === 429 && /PerDay/i.test(details)) {
+      await recordUsage(model, { dailyLimit: Number(details.match(/"quotaValue":\s*"(\d+)"/)?.[1]) || null })
+    }
     // a limit error says how long to wait: "retryDelay": "17s"
     const asked = Number(details.match(/"retryDelay":\s*"(\d+)/)?.[1] ?? 0) * 1000
     const delay = Math.max(retry.delayMs, asked && asked + 1_000)

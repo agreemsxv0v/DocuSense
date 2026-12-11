@@ -21,6 +21,7 @@ import { looksLikeResume } from "@/lib/resume";
 import { today } from "@/lib/ask";
 import { GeminiError } from "@/lib/gemini";
 import { limitMessage } from '@/lib/limit-message'
+import { todaysUsage } from '@/lib/usage'
 import { MAX_JOB_LENGTH, MIN_JOB_LENGTH } from "@/config/job-match";
 import { MAX_CHAT_FILES, MIN_CHAT_FILES } from "@/config/chat";
 
@@ -44,6 +45,8 @@ type NameFilter = {
 };
 
 export const appRouter = router({
+  // what has been used of Gemini's free limit today
+  getUsage: privateProcedure.query(() => todaysUsage()),
   // who is signed in, for showing their picture in the chat
   getProfile: privateProcedure.query(async ({ ctx }) => {
     const account = await db.user.findUnique({ where: { id: ctx.userId } })

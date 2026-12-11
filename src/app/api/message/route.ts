@@ -150,7 +150,9 @@ export const POST = async (req: NextRequest) => {
             ? limitMessage(error.message)
             : isTimeout
               ? 'Gemini did not answer in time. Please ask again.'
-              : 'Could not get an answer. Check the server log for details.',
+              : error instanceof GeminiError && error.status === 503
+                ? 'Gemini is very busy right now. Try again in a moment.'
+                : 'Could not get an answer. Check the server log for details.',
         })
       }
       controller.close()
