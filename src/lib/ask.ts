@@ -32,7 +32,7 @@ const CUT_OFF_NOTE =
   '**This reply was cut off before it finished, so part of it is missing. Please ask again.**'
 
 // words that suggest a file is wanted
-const WANTS_FILE = /\b(pdf|csv|file|download|export|excel|xlsx|spreadsheet|sheet|report)\b/i
+const WANTS_FILE = /\b(pdf|word|docx?|csv|file|download|export|excel|xlsx|spreadsheet|sheet|report)\b/i
 
 // over its limit, overloaded, gone, or not answering
 const UNAVAILABLE = [404, 429, 503, TIMEOUT_STATUS]
