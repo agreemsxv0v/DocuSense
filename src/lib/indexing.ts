@@ -90,8 +90,8 @@ export const indexDocuments = async (
     const ids = batch.map((_, j) => chunkId(fileId, i + j))
     const { records } = await index.fetch({ namespace: namespaceOf(fileId), ids })
 
-    // saved by an earlier try
-    if (ids.every((id) => records[id])) {
+    // saved by an earlier try; a piece that reads differently now is saved again
+    if (ids.every((id, j) => records[id]?.metadata?.text === batch[j])) {
       vectors.push(...ids.map((id) => records[id]!.values!))
       continue
     }
@@ -114,11 +114,31 @@ export const indexDocuments = async (
 
 /** Batches are saved in order, so the last chunk means all of them are there. */
 const isFullyIndexed = async (fileId: string, documents: Document[]) => {
-  const lastId = chunkId(fileId, (toChunks(documents)).length - 1)
+  const texts = toChunks(documents)
+  const lastId = chunkId(fileId, texts.length - 1)
   const index = await getIndex()
   const { records } = await index.fetch({ namespace: namespaceOf(fileId), ids: [lastId] })
-  return Boolean(records[lastId])
+  return records[lastId]?.metadata?.text === texts.at(-1)
 }
+
+// so that two questions in a row do not index the same file twice over
+const beingIndexed = new Set<string>()
+
+const indexInBackground = async (fileId: string, documents: Document[]) => {
+  if (beingIndexed.has(fileId)) return
+  beingIndexed.add(fileId)
+  try {
+    await indexDocuments(fileId, documents)
+  } catch (error) {
+    // what was saved is kept, and the next question carries on from there
+    console.error('Background indexing failed for', fileId, error)
+  } finally {
+    beingIndexed.delete(fileId)
+  }
+}
+
+/** Work to do once the answer has been sent. */
+export type Later = (fileId: string, work: () => Promise<void>) => void
 
 const similarity = (a: number[], b: number[]) => {
   let dot = 0
@@ -209,7 +229,8 @@ export const getContext = async (
   question: string,
   onStep: OnStep,
   /** earlier messages, which say what a follow-up question is about */
-  history: Turn[] = []
+  history: Turn[] = [],
+  onLater?: Later
 ) => {
   onStep('opening')
   const loaded = await Promise.all(
@@ -276,7 +297,13 @@ export const getContext = async (
       const ready = await Promise.all(
         loaded.map(({ file, documents }) => isFullyIndexed(file.id, documents))
       )
-      if (!ready.every(Boolean)) return everything()
+      if (!ready.every(Boolean)) {
+        // such as a file uploaded before pieces followed the headings
+        loaded.forEach(({ file, documents }, i) => {
+          if (!ready[i]) onLater?.(file.id, () => indexInBackground(file.id, documents))
+        })
+        return everything()
+      }
     }
     return await bestParts(true)
   } catch (error) {

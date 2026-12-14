@@ -11,7 +11,8 @@
     "test": "vitest run",
     "eval:docs": "node eval/make-docs.js",
     "eval": "node eval/make-docs.js && vitest run --config vitest.eval.config.ts",
-    "eval:search": "vitest run --config vitest.eval.config.ts eval/search"
+    "eval:search": "vitest run --config vitest.eval.config.ts eval/search.eval",
+    "eval:missing": "vitest run --config vitest.eval.config.ts eval/missing"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.3.2",

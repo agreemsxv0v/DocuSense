@@ -1,6 +1,7 @@
 import { db } from '@/db'
 import { asCached, CACHE_LOOKBACK, findCachedAnswer, standsAlone } from '@/lib/answer-cache'
 import { askAboutFiles } from '@/lib/ask'
+import { deleteChunks } from '@/lib/cleanup'
 import { limitMessage } from '@/lib/limit-message'
 import { smallTalkReply } from '@/lib/small-talk'
 import { GeminiError, TIMEOUT_STATUS } from '@/lib/gemini'
@@ -9,7 +10,7 @@ import { withDuration } from '@/lib/retrieval'
 import { SendMessageValidator } from '@/lib/validators/SendMessageValidators'
 import type { ChatEvent } from '@/types/chat'
 import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server'
-import { NextRequest } from 'next/server'
+import { after, NextRequest } from 'next/server'
 
 // seconds a hosted request may run; large files and rate limit retries are slow
 export const maxDuration = 300
@@ -58,6 +59,16 @@ export const POST = async (req: NextRequest) => {
 
   const question = await db.message.create({
     data: { text: message, isUserMessage: true, userId, ...conversation },
+  })
+
+  // work that would keep the answer waiting, such as indexing an older file
+  const later: { fileId: string; work: () => Promise<void> }[] = []
+  after(async () => {
+    for (const { fileId, work } of later) {
+      await work()
+      // deleted meanwhile: what was just indexed goes too
+      if (!(await db.file.findFirst({ where: { id: fileId } }))) await deleteChunks(fileId)
+    }
   })
 
   // The reply is one JSON event per line, so the page can show each step
@@ -114,6 +125,7 @@ export const POST = async (req: NextRequest) => {
           history,
           model,
           onStep: (step) => send({ step }),
+          onLater: (fileId, work) => void later.push({ fileId, work }),
           // saved with the answer, to show how it was produced
           onMethod: (method) => {
             retrieval = method

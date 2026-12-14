@@ -3,7 +3,7 @@
 // tests the real thing.
 
 import { GeminiError, streamChat, TIMEOUT_STATUS } from './gemini'
-import { getContext } from './indexing'
+import { getContext, type Later } from './indexing'
 import { BACKUP_MODEL, MODELS, type AnsweringModel, type ModelChoice } from './models'
 import { SYSTEM_PROMPT } from './prompt'
 import { needsCalculation, typoNote } from './question'
@@ -70,6 +70,7 @@ export const askAboutFiles = async ({
   onStep,
   onMethod,
   onAnswer,
+  onLater,
 }: {
   files: StoredFile[]
   message: string
@@ -84,8 +85,9 @@ export const askAboutFiles = async ({
   onMethod?: (method: string) => void
   /** the whole answer, with its quotes marked as found or not found */
   onAnswer?: (text: string) => Promise<void>
+  onLater?: Later
 }) => {
-  const context = await getContext(files, message, (step) => onStep?.(step), history)
+  const context = await getContext(files, message, (step) => onStep?.(step), history, onLater)
 
   const method = context.parts ? withFound(`rag:${context.parts}`, context.found) : 'full'
   onStep?.('writing')
