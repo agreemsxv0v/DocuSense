@@ -35,4 +35,8 @@ const index = {
   deleteAll: async ({ namespace }: { namespace: string }) => void store.delete(namespace),
 }
 
-export const memoryPinecone = { INDEX_NAME: 'memory', getIndex: async () => index }
+export const memoryPinecone = {
+  INDEX_NAME: 'memory',
+  namespaceOf: (fileId: string) => fileId,
+  getIndex: async () => index,
+}

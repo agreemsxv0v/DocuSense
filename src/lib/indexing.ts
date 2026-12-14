@@ -1,17 +1,17 @@
 // Gets the text Gemini needs to answer a question about a file
 
 import { Document } from 'langchain/document'
-import { PDFLoader } from 'langchain/document_loaders/fs/pdf'
-import { RecursiveCharacterTextSplitter } from 'langchain/text_splitter'
 
 import { extractText, getExtension } from './documents'
 import { searchQuestion, type Turn } from './follow-up'
 import { embed, EMBEDDING_BATCH } from './gemini'
 import { combine } from './hybrid'
 import { documentsFromExtractedText } from './ocr'
-import { getIndex } from './pinecone'
+import { readPdf } from './pdf-read'
+import { getIndex, namespaceOf } from './pinecone'
 import { hasLikelyTypo, needsWholeDocument } from './question'
 import type { FoundPassage } from './retrieval'
+import { splitByStructure } from './structure'
 
 const TOP_K = 8
 
@@ -58,26 +58,13 @@ export const isAiConfigured = () =>
 /** One document per page for PDFs, one for the whole text otherwise. */
 export const loadDocuments = async (blob: Blob, fileName: string) => {
   const extension = getExtension(fileName) ?? 'pdf'
-  if (extension === 'pdf') return new PDFLoader(blob).load()
+  if (extension === 'pdf') return readPdf(blob)
 
   return [new Document({ pageContent: await extractText(blob, extension) })]
 }
 
-const toChunks = async (documents: Document[]) => {
-  const chunks = await new RecursiveCharacterTextSplitter({
-    chunkSize: 2000,
-    chunkOverlap: 200,
-  }).splitDocuments(documents)
-
-  const texts = chunks
-    .map((chunk) => {
-      const page = chunk.metadata?.loc?.pageNumber
-      return chunk.pageContent.trim()
-        ? `${page ? `[Page ${page}]\n` : ''}${chunk.pageContent}`
-        : ''
-    })
-    .filter(Boolean)
-
+const toChunks = (documents: Document[]) => {
+  const texts = splitByStructure(documents)
   if (!texts.length) throw new Error('No readable text found in this file')
   return texts
 }
@@ -94,14 +81,14 @@ export const indexDocuments = async (
   isUrgent = false,
   onBatch?: () => Promise<unknown>
 ) => {
-  const texts = await toChunks(documents)
+  const texts = toChunks(documents)
   const index = await getIndex()
   const vectors: number[][] = []
 
   for (let i = 0; i < texts.length; i += EMBEDDING_BATCH) {
     const batch = texts.slice(i, i + EMBEDDING_BATCH)
     const ids = batch.map((_, j) => chunkId(fileId, i + j))
-    const { records } = await index.fetch({ namespace: fileId, ids })
+    const { records } = await index.fetch({ namespace: namespaceOf(fileId), ids })
 
     // saved by an earlier try
     if (ids.every((id) => records[id])) {
@@ -111,7 +98,7 @@ export const indexDocuments = async (
 
     const embedded = await embed(batch, 'RETRIEVAL_DOCUMENT', isUrgent)
     await index.upsert({
-      namespace: fileId,
+      namespace: namespaceOf(fileId),
       records: batch.map((text, j) => ({
         id: ids[j]!,
         values: embedded[j]!,
@@ -127,9 +114,9 @@ export const indexDocuments = async (
 
 /** Batches are saved in order, so the last chunk means all of them are there. */
 const isFullyIndexed = async (fileId: string, documents: Document[]) => {
-  const lastId = chunkId(fileId, (await toChunks(documents)).length - 1)
+  const lastId = chunkId(fileId, (toChunks(documents)).length - 1)
   const index = await getIndex()
-  const { records } = await index.fetch({ namespace: fileId, ids: [lastId] })
+  const { records } = await index.fetch({ namespace: namespaceOf(fileId), ids: [lastId] })
   return Boolean(records[lastId])
 }
 
@@ -148,7 +135,7 @@ const similarity = (a: number[], b: number[]) => {
 const search = async (fileId: string, vector: number[], topK: number) => {
   const index = await getIndex()
   const { matches } = await index.query({
-    namespace: fileId,
+    namespace: namespaceOf(fileId),
     vector,
     topK,
     includeMetadata: true,
@@ -254,7 +241,7 @@ export const getContext = async (
       // and by the words themselves, which finds codes and names meaning misses
       const matches = combine(
         query,
-        await toChunks(documents),
+        toChunks(documents),
         byMeaning,
         files.length > 1 ? file.name : undefined
       )
