@@ -22,6 +22,18 @@ const plain = (turn: Turn) => {
   return splitExports(splitQuotes(turn.text).text).text.replace(/^\s*\[\[SOURCE:[^\]\n]*\]\]\s*/i, '')
 }
 
+// numbers, codes, model names and abbreviations, such as "KX-50" or "OSI"
+const exact = (question: string) =>
+  (question.match(/[\p{L}\p{N}]+(?:[-_./][\p{L}\p{N}]+)*/gu) ?? []).filter(
+    (token) => /\p{N}/u.test(token) || (token.length > 1 && token === token.toUpperCase())
+  )
+
+/** A rewrite that lost or changed one of them is not used. */
+const keepsExact = (question: string, rewritten: string) => {
+  const kept = exact(rewritten).map((token) => token.toLowerCase())
+  return exact(question).every((token) => kept.includes(token.toLowerCase()))
+}
+
 /** The words to search the document with. The question itself, if anything goes wrong. */
 export const searchQuestion = async (question: string, history: Turn[]) => {
   if (!history.length || !isFollowUp(question)) return question
@@ -43,7 +55,8 @@ export const searchQuestion = async (question: string, history: Turn[]) => {
       true
     )
     const rewritten = reply.trim()
-    return rewritten && rewritten.length <= MAX_LENGTH ? rewritten : question
+    const isGood = rewritten && rewritten.length <= MAX_LENGTH && keepsExact(question, rewritten)
+    return isGood ? rewritten : question
   } catch (error) {
     console.error('Could not rewrite the follow-up question', error)
     return question

@@ -1,5 +1,7 @@
 // Decides whether a question can be answered from a few parts of a document
 
+import { isEnglishWord } from './english'
+
 // counting, listing, summarising and comparing need every part
 const NEEDS_EVERYTHING =
   /\b(how many|count|total|number of|list|all|every|each|whole|entire|full|summar\w*|overview|outline|main (points?|topics?|ideas?)|compare|comparison|differences?|versus|vs|between|average|sum|most|least|highest|lowest|biggest|smallest)\b/i
@@ -45,16 +47,47 @@ const oneLetterApart = (a: string, b: string) => {
 
 const MAX_GUESSES = 3
 
+// "measures" and "measured", "manages" and "manager": forms of one word, not a mistake
+const root = (word: string) => word.replace(/(ing|ed|er|es|s|d|r|e)$/, '')
+
+// "Max loadBelt speed": the cells of a PDF table are often read as one run
+const wordsIn = (text: string) =>
+  text
+    .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
+    .toLowerCase()
+    .split(/[^\p{L}]+/u)
+
+/**
+ * The words of a question that could have been mistyped. Numbers, codes and model
+ * names ("HX-100"), abbreviations and names are never touched.
+ */
+const candidates = (question: string) =>
+  (question.match(/[\p{L}\p{N}]+(?:[-_./][\p{L}\p{N}]+)*/gu) ?? [])
+    .filter((token, i) => {
+      if (/\p{N}/u.test(token)) return false
+      if (token.length > 1 && token === token.toUpperCase()) return false
+      // a capital letter inside a sentence marks a name
+      return i === 0 || token[0] === token[0]!.toLowerCase()
+    })
+    .flatMap((token) => token.toLowerCase().split(/[^\p{L}]+/u))
+
+export type Typo = {
+  word: string
+  /** words of the document that are one letter from it */
+  meant: string[]
+  /** an English word, so it may well be what the user meant to type */
+  isWord: boolean
+}
+
 /**
  * Words of the question that are not in the document but one letter from words
  * that are, as "icon" for "iron", with those words.
  */
 export const findLikelyTypos = (question: string, text: string) => {
-  const split = (value: string) => value.toLowerCase().split(/[^\p{L}]+/u)
-  const known = new Set(split(text))
-  const typos: { word: string; meant: string[] }[] = []
+  const known = new Set(wordsIn(text))
+  const typos: Typo[] = []
 
-  for (const word of split(question)) {
+  for (const word of candidates(question)) {
     if (word.length < 4 || EMPTY_WORDS.has(word) || QUESTION_WORDS.has(word)) continue
     // verbs such as "leading" are ordinary words, however close to "loading"
     if (/(ing|ed)$/.test(word)) continue
@@ -62,24 +95,42 @@ export const findLikelyTypos = (question: string, text: string) => {
     if (known.has(word) || known.has(`${word}s`) || known.has(word.replace(/s$/, ''))) continue
     // typos rarely change the first letter, while different words often do
     const meant = Array.from(known).filter(
-      (other) => other.length >= 4 && other[0] === word[0] && oneLetterApart(word, other)
+      (other) =>
+        other.length >= 4 && other[0] === word[0] && oneLetterApart(word, other) && root(other) !== root(word)
     )
-    if (meant.length) typos.push({ word, meant: meant.slice(0, MAX_GUESSES) })
+    if (meant.length) typos.push({ word, meant: meant.slice(0, MAX_GUESSES), isWord: isEnglishWord(word) })
   }
 
   return typos
 }
 
-/** Searching for a wrong spelling finds the wrong parts, so everything is read instead. */
+/**
+ * A word that is no English word and one letter from the document's: searching for
+ * it would find the wrong parts, so everything is read instead.
+ */
 export const hasLikelyTypo = (question: string, text: string) =>
-  findLikelyTypos(question, text).length > 0
+  findLikelyTypos(question, text).some((typo) => !typo.isWord)
+
+/**
+ * What to search the words for. A real word that may be a slip stays as typed, and
+ * the document's word is looked for as well.
+ */
+export const searchWords = (question: string, text: string) =>
+  [question, ...findLikelyTypos(question, text).flatMap((typo) => typo.meant)].join(' ')
 
 /** What to tell the model about them, after the question. Empty when there are none. */
 export const typoNote = (question: string, text: string) =>
   findLikelyTypos(question, text)
-    .map(({ word, meant }) => {
+    .map(({ word, meant, isWord }) => {
       const options = meant.map((other) => `"${other}"`).join(' or ')
-      return `\n(The document never says "${word}", so it is most likely a typing mistake for ${options}. Answer about that, even if "${word}" could mean something else, and begin with "Assuming you meant ..." naming the word.)`
+      // several words are as close: picking one of them would be a guess
+      const several =
+        meant.length > 1
+          ? ` Several words are as close: if more than one of ${options} would make sense in the question, do not choose and do not stop at saying it is not there, but end by asking "Did you mean ${options}?"`
+          : ''
+      return isWord
+        ? `\n(Note: the document never says "${word}", but it does say ${options}. "${word}" is a real word, so take the question as written: if the document has nothing about "${word}", say that, and do not answer about ${options} instead. Only if the question makes no sense for this document as written, while ${options} plainly fits, begin with "Assuming you meant ..." naming the word. If you cannot tell which was meant, ask.${several})`
+        : `\n(Note: "${word}" is not in the document and is not an English word, so it is probably a typing mistake for ${options}. If exactly one reading fits the question, answer about it and begin with "Assuming you meant ..." naming the word. If more than one fits, or none does, do not guess: ask which they meant. Never change a number, code or name.${several})`
     })
     .join('')
 

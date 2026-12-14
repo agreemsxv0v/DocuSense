@@ -59,6 +59,20 @@ export const docxToHtml = async (blob: Blob) => {
   return (await mammoth.convertToHtml(await docxInput(blob))).value
 }
 
+export type Heading = { level: number; text: string }
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }
+
+/** The paragraphs of a Word file that have a heading style, in order. */
+export const docxHeadings = async (blob: Blob): Promise<Heading[]> =>
+  Array.from((await docxToHtml(blob)).matchAll(/<h([1-6])[^>]*>(.*?)<\/h\1>/g), (match) => ({
+    level: Number(match[1]),
+    text: match[2]!
+      .replace(/<[^>]*>/g, '')
+      .replace(/&(amp|lt|gt|quot|#39);/g, (_all, name: string) => ENTITIES[name]!)
+      .trim(),
+  })).filter((heading) => heading.text)
+
 /** Plain text of a non-PDF file, used for indexing. */
 export const extractText = async (
   blob: Blob,

@@ -9,18 +9,18 @@ in the first one. **Read whole**: the app did not search, so the question is not
 | Questions | Count | Read whole | Fact found | Answer found | Top 3 | First | Rank score |
 |---|---|---|---|---|---|---|---|
 | First 30 (regression) | 30 | 0 | 100% | 100% | 100% | 90% | 0.94 |
-| New, harder | 52 | 7 | 100% | 89% | 71% | 42% | 0.58 |
-| **All** | 82 | 7 | 100% | 93% | 83% | 61% | 0.73 |
+| New, harder | 52 | 2 | 100% | 100% | 80% | 48% | 0.66 |
+| **All** | 82 | 2 | 100% | 100% | 88% | 64% | 0.76 |
 
 ## New questions by kind
 
 | Questions | Count | Read whole | Fact found | Answer found | Top 3 | First | Rank score |
 |---|---|---|---|---|---|---|---|
-| several sections | 8 | 1 | 100% | 86% | 29% | 0% | 0.23 |
-| tables | 8 | 2 | 100% | 100% | 100% | 50% | 0.72 |
-| similar names | 8 | 1 | 100% | 100% | 100% | 29% | 0.62 |
-| exact words and numbers | 8 | 1 | 100% | 86% | 43% | 29% | 0.38 |
-| Word files | 6 | 2 | 100% | 25% | 25% | 25% | 0.25 |
+| several sections | 8 | 1 | 100% | 100% | 43% | 0% | 0.30 |
+| tables | 8 | 0 | 100% | 100% | 88% | 50% | 0.68 |
+| similar names | 8 | 0 | 100% | 100% | 100% | 25% | 0.60 |
+| exact words and numbers | 8 | 0 | 100% | 100% | 50% | 38% | 0.47 |
+| Word files | 6 | 1 | 100% | 100% | 100% | 80% | 0.90 |
 | text files | 6 | 0 | 100% | 100% | 100% | 100% | 1.00 |
 | large file | 8 | 0 | 100% | 100% | 88% | 63% | 0.76 |
 
@@ -84,15 +84,15 @@ in the first one. **Read whole**: the app did not search, so the question is not
 | Give the grease interval of the KX-50 and of the KY-50 drive. | several sections | 4 | 4 | 9 |
 | When do the gates open at Riverside depot and who is its site manager? | several sections | 2 | 2 | 11 |
 | What is the night gate code of Hillcrest depot and how many loading doors does it have? | several sections | read whole | read whole | - |
-| For a Dock supervisor, how long is the training and how much is the clothing allowance? | several sections | 11 | **missed** | 11 |
+| For a Dock supervisor, how long is the training and how much is the clothing allowance? | several sections | 2 | 2 | 8 |
 | For the RT-385 Labeller, what torque do the frame bolts need and what is the filter part number? | several sections | 7 | 7 | 9 |
 | Give the lubrication interval of the RT-336 Sorter and of the RT-518 Lifter. | several sections | 8 | 8 | 10 |
 | What is the belt speed of the KZ-65? | tables | 2 | 2 | 8 |
 | What motor power does the LX-500 have? | tables | 3 | 3 | 8 |
-| What is the maximum load of the KX-705? | tables | read whole | read whole | - |
+| What is the maximum load of the KX-705? | tables | 1 | 1 | 8 |
 | Which spare belt fits the KZ-850? | tables | 1 | 1 | 8 |
 | What is the belt speed of the LX-700? | tables | 1 | 1 | 8 |
-| What is the maximum load of the KY-55? | tables | read whole | read whole | - |
+| What is the maximum load of the KY-55? | tables | 7 | 7 | 9 |
 | Which drive uses spare belt BL-4699? | tables | 2 | 2 | 8 |
 | What motor power does the KY-70S have? | tables | 1 | 1 | 10 |
 | What breaker protects the motor of the KX-50? | similar names | 3 | 3 | 10 |
@@ -102,21 +102,21 @@ in the first one. **Read whole**: the app did not search, so the question is not
 | What do serial numbers of the KY-50 begin with? | similar names | 1 | 1 | 9 |
 | What do serial numbers of the KY-500 begin with? | similar names | 2 | 2 | 11 |
 | What is the belt speed of the KX-505? | similar names | 2 | 2 | 8 |
-| What is the maximum load of the KZ-60S? | similar names | read whole | read whole | - |
+| What is the maximum load of the KZ-60S? | similar names | 2 | 2 | 8 |
 | QD1- is the start of the serial numbers of which drive? | exact words and numbers | 3 | 3 | 8 |
-| Which depot has the gate code GT-93J? | exact words and numbers | 1 | 1 | 9 |
+| Which depot has the gate code GT-93J? | exact words and numbers | 1 | 1 | 8 |
 | Which depot has room for 2950 pallets? | exact words and numbers | 1 | 1 | 8 |
 | Which machine uses filter element FL-2465? | exact words and numbers | 9 | 9 | 9 |
 | Which machine uses filter element FL-3472? | exact words and numbers | 8 | 8 | 8 |
-| Which machine measures 74.3 dB at one metre? | exact words and numbers | read whole | read whole | - |
+| Which machine measures 74.3 dB at one metre? | exact words and numbers | 9 | 9 | 9 |
 | Which machine has frame bolts tightened to 180 Nm? | exact words and numbers | 9 | 9 | 9 |
-| Which role gets EUR 365 for clothing? | exact words and numbers | 1 | **missed** | 9 |
+| Which role gets EUR 365 for clothing? | exact words and numbers | 1 | 1 | 8 |
 | What time do the gates open at Southfield depot? | Word files | 1 | 1 | 8 |
 | How many pallets fit in Northgate depot? | Word files | read whole | read whole | - |
-| Who manages Parkway depot? | Word files | read whole | read whole | - |
-| How long is the training for a Shift planner? | Word files | 3 | **missed** | 8 |
-| When is the certificate of a Safety officer renewed? | Word files | 5 | **missed** | 8 |
-| How long is the training for a Stock controller? | Word files | 3 | **missed** | 8 |
+| Who manages Parkway depot? | Word files | 2 | 2 | 8 |
+| How long is the training for a Shift planner? | Word files | 1 | 1 | 8 |
+| When is the certificate of a Safety officer renewed? | Word files | 1 | 1 | 8 |
+| How long is the training for a Stock controller? | Word files | 1 | 1 | 8 |
 | How often is a box truck serviced? | text files | 1 | 1 | 8 |
 | What is the cold tyre pressure of the diesel van? | text files | 1 | 1 | 8 |
 | What speed limit applies to a tractor unit in the yard? | text files | 1 | 1 | 8 |

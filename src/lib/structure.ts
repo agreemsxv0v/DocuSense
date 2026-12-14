@@ -4,6 +4,7 @@
 // every 30 days" is no use unless the search also knows which machine that is.
 
 import type { Document } from 'langchain/document'
+import type { Heading } from './documents'
 import type { LineLook } from './pdf-read'
 
 export const CHUNK_SIZE = 2000
@@ -41,6 +42,25 @@ const looksLikeTitle = (lines: string[], i: number) => {
   if (i > 0 && lines[i - 1]!.trim()) return false
   const next = lines.slice(i + 1).find((line) => line.trim())
   return Boolean(next && next.trim().length > 80)
+}
+
+// "2 Training" is the parent of the "2.1 Renewal" that comes after it
+const PARENT = /^(\d+)[.)]?\s+\p{Lu}/u
+
+const isParent = (lines: string[], i: number) => {
+  const text = lines[i]!.trim()
+  const number = PARENT.exec(text)?.[1]
+  if (!number || text.length > 80 || ENDS_LIKE_A_SENTENCE.test(text)) return false
+  // the next numbered heading below it is one of its own
+  const child = lines.slice(i + 1).map((line) => NUMBERED.exec(line.trim())?.[1]).find(Boolean)
+  return child?.split('.')[0] === number
+}
+
+// Word's automatic numbering is not part of the text: "3. Night shift" is read as
+// "Night shift". So a plain title just before a "3.1" is the parent of that group.
+const startsGroup = (lines: string[], i: number) => {
+  const next = lines.slice(i + 1).map((line) => NUMBERED.exec(line.trim())?.[1]).find(Boolean)
+  return /^\d+\.1$/.test(next ?? '')
 }
 
 /** The size most of the text is written in. */
@@ -88,6 +108,9 @@ const readLines = (documents: Document[]) => {
   return documents.map((doc) => {
     const looks = doc.metadata?.looks as LineLook[] | undefined
     const texts = doc.pageContent.split('\n')
+    // a Word file's own heading styles, met in the order of the text
+    const styled = (doc.metadata?.headings ?? []) as Heading[]
+    let next = 0
 
     return texts.map((raw, i): Line => {
       const text = raw.trim()
@@ -95,16 +118,20 @@ const readLines = (documents: Document[]) => {
       const isRow = (look?.cells ?? 1) > 1 || /^\|.*\|$|\S \| \S/.test(text)
       if (!text || isRow || isRepeated(text) || !/\p{L}/u.test(text)) return { text: raw, isRow }
 
+      if (text === styled[next]?.text) return { text, level: styled[next++]!.level }
+
       const marked = /^(#{1,6})\s+(.*)$/.exec(text)
       if (marked) return { text: marked[2]!, level: marked[1]!.length }
 
       const size = Math.round((look?.size ?? 0) * 2) / 2
       if (isBig(size) && text.length <= 120) return { text, level: sizes.indexOf(size) + 1 }
 
+      if (isParent(texts, i)) return { text, level: sizes.length + 1 }
       const fromWords = levelFromWords(text)
       // below the headings that are bigger than the text
       if (fromWords) return { text, level: sizes.length + fromWords }
-      if (!looks && looksLikeTitle(texts, i)) return { text, level: sizes.length + 2 }
+      // with real heading styles there is nothing to guess
+      if (!looks && !styled.length && looksLikeTitle(texts, i)) return { text, level: sizes.length + (startsGroup(texts, i) ? 1 : 2) }
       return { text: raw }
     })
   })
