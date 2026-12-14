@@ -2,6 +2,7 @@
 // order number or a surname, so the passages are searched for the words as well.
 
 import type { FoundPassage } from './retrieval'
+import { SECTION_LABEL } from './structure'
 
 /** How many passages found only by their words are added to those found by meaning. */
 export const KEYWORD_EXTRA = 3
@@ -73,10 +74,11 @@ export const rankByKeywords = (question: string, texts: string[], limit: number)
 }
 
 const SNIPPET_LENGTH = 140
+const SECTION_LINE = new RegExp(`^${SECTION_LABEL}.*\n`)
 
 /** A short piece of a passage, starting near the words searched for if it has any. */
 const snippet = (text: string, question: string) => {
-  const plain = text.replace(PAGE_HEADER, '').replace(/\s+/g, ' ').trim()
+  const plain = text.replace(PAGE_HEADER, '').replace(SECTION_LINE, '').replace(/\s+/g, ' ').trim()
   const lower = plain.toLowerCase()
 
   // the longest word is usually the most telling one

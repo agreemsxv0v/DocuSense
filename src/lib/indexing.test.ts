@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
 vi.mock('./gemini', () => ({ EMBEDDING_BATCH: 20, embed: m.embed }))
 vi.mock('./follow-up', () => ({ searchQuestion: m.searchQuestion }))
 vi.mock('./pinecone', () => ({
+  namespaceOf: (fileId: string) => fileId,
   getIndex: async () => ({ fetch: m.fetch, upsert: m.upsert }),
 }))
 
@@ -36,8 +37,12 @@ describe('indexDocuments', () => {
   })
 
   it('does not report batches that an earlier try already saved', async () => {
+    const { texts } = await indexDocuments('f1', documents)
+    m.embed.mockClear()
     m.fetch.mockImplementation(async ({ ids }: { ids: string[] }) => ({
-      records: Object.fromEntries(ids.map((id) => [id, { values: [1, 0] }])),
+      records: Object.fromEntries(
+        ids.map((id) => [id, { values: [1, 0], metadata: { text: texts[Number(id.split('-')[1])] } }])
+      ),
     }))
     const onBatch = vi.fn()
     await indexDocuments('f1', documents, false, onBatch)

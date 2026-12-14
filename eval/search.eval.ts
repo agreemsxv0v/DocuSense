@@ -1,123 +1,165 @@
-// The search test: is the passage that answers a question among those found, and
+// The search test: are the passages that answer a question among those found, and
 // how high? No answer is written, so it costs no answer quota, and embeddings are
 // saved, so running it again with unchanged passages costs nothing.
 // Run it with: npm run eval:search
 
-import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { handbook, manual, SEARCH_CASES, type SearchCase } from './search-cases'
-import { getContext, indexDocuments, loadDocuments } from '@/lib/indexing'
-import { makePdf } from '@/lib/make-pdf'
-import { findLikelyTypos } from '@/lib/question'
+import { SEARCH_CASES } from './search-cases'
+import { HARD_CASES, type Need } from './search-hard-cases'
+import { DOCS, fileOf, prepareFiles, type DocName } from './search-files'
+import { getContext } from '@/lib/indexing'
 
 vi.mock('@/lib/pinecone', async () => (await import('./memory-index')).memoryPinecone)
-
 vi.mock('@/lib/gemini', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/gemini')>()
-  const SAVED = path.join(__dirname, '.embeddings.json')
-  const saved: Record<string, number[]> = existsSync(SAVED) ? JSON.parse(readFileSync(SAVED, 'utf8')) : {}
-  const key = (type: string, text: string) => createHash('sha256').update(`${type}\n${text}`).digest('hex')
-
-  const embed: typeof real.embed = async (texts, type, isUrgent) => {
-    const missing = texts.filter((text) => !saved[key(type, text)])
-    if (missing.length) {
-      const vectors = await real.embed(missing, type, isUrgent)
-      missing.forEach((text, i) => (saved[key(type, text)] = vectors[i]!))
-      writeFileSync(SAVED, JSON.stringify(saved))
-    }
-    return texts.map((text) => saved[key(type, text)]!)
-  }
-  return { ...real, embed }
+  return { ...real, embed: (await import('./saved-embeddings')).savingEmbed(real) }
 })
 
-const PDFS = { manual: manual(), handbook: handbook() }
+type Case = { set: 'first 30' | 'new'; group: string; doc: DocName; question: string; needs: Need[] }
 
-type File = { id: string; name: string; url: string }
-const files = {} as Record<SearchCase['doc'], File>
+const CASES: Case[] = [
+  ...SEARCH_CASES.map((c): Case => ({
+    set: 'first 30',
+    group: c.kind,
+    doc: c.doc,
+    question: c.question,
+    needs: [{ fact: c.fact, about: c.about }],
+  })),
+  ...HARD_CASES.map((c): Case => ({ set: 'new', ...c })),
+]
 
-// spacing differs from how a PDF was laid out, so it is left out of comparisons
+// spacing differs from how a file was laid out, so it is left out of comparisons
 const flat = (text: string) => text.toLowerCase().replace(/\s+/g, '')
 
-type Row = SearchCase & {
-  /** place of the first passage that holds the fact, from 1; 0 when none does */
+/** "KX-50" is not found in "KX-500" or "KX-50S". */
+const names = (passage: string, about: string) => {
+  const escaped = about.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*')
+  const end = /\d[a-z]?$/i.test(about) ? '(?![0-9a-z])' : ''
+  return new RegExp(`${escaped}${end}`).test(passage.toLowerCase())
+}
+
+const holds = (passage: string, { fact, about }: Need) =>
+  flat(passage).includes(flat(fact)) && (!about || names(passage, about))
+
+type Row = Case & {
+  /** place of the passage by which every fact is there, from 1; 0 when one is missing */
   factAt: number
-  /** and of the first that also says what the fact is about */
+  /** the same, but each fact beside what says which thing it is about */
   answerAt: number
   passages: number
+  isWhole: boolean
 }
-const rows: Row[] = []
 
 describe('search', () => {
+  let files: Awaited<ReturnType<typeof prepareFiles>>
   beforeAll(async () => {
-    const real = globalThis.fetch
-    const made = new Map<string, Uint8Array>()
-
-    for (const [name, markdown] of Object.entries(PDFS) as [SearchCase['doc'], string][]) {
-      const bytes = await makePdf({ title: `Sample ${name}`, markdown, date: new Date('2026-01-01') })
-      const url = `https://search-test.invalid/${name}.pdf`
-      files[name] = { id: name, name: `${name}.pdf`, url }
-      made.set(url, bytes)
-      // indexing is part of the upload, so it is done before the questions
-      await indexDocuments(name, await loadDocuments(new Blob([Buffer.from(bytes)]), `${name}.pdf`))
-    }
-
-    // the files are not stored anywhere: asking for one gives the bytes made above
-    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
-      const bytes = made.get(String(input))
-      return bytes ? Promise.resolve(new Response(Buffer.from(bytes))) : real(input, init)
-    })
+    files = await prepareFiles(Object.keys(DOCS) as DocName[])
   })
 
   it('finds the passages for each question', async () => {
-    for (const test of SEARCH_CASES) {
-      const context = await getContext([files[test.doc]], test.question, () => {})
+    // a fact that is not in its document would look like a fault of the search
+    for (const test of CASES) {
+      for (const { fact } of test.needs) {
+        expect(flat(files[test.doc].text), `${test.doc} lacks "${fact}"`).toContain(flat(fact))
+      }
+    }
+
+    const rows: Row[] = []
+    for (const test of CASES) {
+      const context = await getContext([fileOf(test.doc)], test.question, () => {})
       // the app reads everything when searching looks unsafe: nothing to score then
       if (context.isComplete) {
-        const typos = findLikelyTypos(test.question, PDFS[test.doc])
-        console.log(`NOT SEARCHED: ${test.question}`, JSON.stringify(typos))
+        rows.push({ ...test, factAt: 0, answerAt: 0, passages: 0, isWhole: true })
         continue
       }
 
-      const passages = context.text.split('\n\n---\n\n').map(flat)
-      const first = (needs: string[]) =>
-        passages.findIndex((passage) => needs.every((need) => passage.includes(flat(need)))) + 1
+      const passages = context.text.split('\n\n---\n\n')
+      // the last of the places where each fact first turns up
+      const place = (needs: Need[]) => {
+        const places = needs.map((need) => passages.findIndex((passage) => holds(passage, need)) + 1)
+        return places.includes(0) ? 0 : Math.max(...places)
+      }
 
       rows.push({
         ...test,
-        factAt: first([test.fact]),
-        answerAt: first([test.fact, ...(test.about ? [test.about] : [])]),
+        factAt: place(test.needs.map(({ fact }) => ({ fact }))),
+        answerAt: place(test.needs),
         passages: passages.length,
+        isWhole: false,
       })
     }
 
-    const percent = (list: Row[], good: (row: Row) => boolean) =>
-      `${Math.round((list.filter(good).length / list.length) * 100)}%`
-    const line = (label: string, list: Row[]) =>
-      `| ${label} | ${list.length} | ${percent(list, (r) => r.factAt > 0)} | ${percent(list, (r) => r.answerAt > 0)} | ${percent(list, (r) => r.answerAt > 0 && r.answerAt <= 3)} | ${(list.reduce((sum, r) => sum + (r.answerAt ? 1 / r.answerAt : 0), 0) / list.length).toFixed(2)} |`
+    const line = (label: string, list: Row[]) => {
+      const searched = list.filter((row) => !row.isWhole)
+      const percent = (good: (row: Row) => boolean) =>
+        searched.length ? `${Math.round((searched.filter(good).length / searched.length) * 100)}%` : '-'
+      const rank = searched.reduce((sum, r) => sum + (r.answerAt ? 1 / r.answerAt : 0), 0) / (searched.length || 1)
+      return `| ${label} | ${list.length} | ${list.length - searched.length} | ${percent((r) => r.factAt > 0)} | ${percent((r) => r.answerAt > 0)} | ${percent((r) => r.answerAt > 0 && r.answerAt <= 3)} | ${percent((r) => r.answerAt === 1)} | ${rank.toFixed(2)} |`
+    }
+    const head = [
+      '| Questions | Count | Read whole | Fact found | Answer found | Top 3 | First | Rank score |',
+      '|---|---|---|---|---|---|---|---|',
+    ]
+    const of = (set: Case['set']) => rows.filter((row) => row.set === set)
+    const groups = (list: Row[]) =>
+      Array.from(new Set(list.map((row) => row.group))).map((group) =>
+        line(group, list.filter((row) => row.group === group))
+      )
 
-    const kinds = Array.from(new Set(rows.map((row) => row.kind)))
     const report = [
       '# Search test',
       '',
-      '**Fact found**: a found passage holds the fact. **Answer found**: the same passage also says',
-      'what the fact is about. **Top 3**: that passage is one of the first three. **Rank score**:',
-      '1.00 when it is always first, 0.50 when it is typically second.',
+      '**Fact found**: the found passages hold every fact asked for. **Answer found**: and each is beside',
+      'what says which thing it is about. **Top 3 / First**: that happens within the first 3 passages, or',
+      'in the first one. **Read whole**: the app did not search, so the question is not scored.',
       '',
-      '| Questions | Count | Fact found | Answer found | Top 3 | Rank score |',
-      '|---|---|---|---|---|---|',
+      '## Summary',
+      '',
+      ...head,
+      line('First 30 (regression)', of('first 30')),
+      line('New, harder', of('new')),
       line('**All**', rows),
-      ...kinds.map((kind) => line(kind, rows.filter((row) => row.kind === kind))),
       '',
-      '| Question | Fact at | Answer at | Passages |',
-      '|---|---|---|---|',
-      ...rows.map((r) => `| ${r.question} | ${r.factAt || '-'} | ${r.answerAt || '**missed**'} | ${r.passages} |`),
+      '## New questions by kind',
+      '',
+      ...head,
+      ...groups(of('new')),
+      '',
+      '## First 30 by kind',
+      '',
+      ...head,
+      ...groups(of('first 30')),
+      '',
+      '## Documents',
+      '',
+      '| File | Characters |',
+      '|---|---|',
+      ...(Object.keys(DOCS) as DocName[]).map(
+        (doc) => `| ${DOCS[doc].name} | ${files[doc].text.length.toLocaleString('en-US')} |`
+      ),
+      '',
+      '## Every question',
+      '',
+      '| Question | Kind | Fact at | Answer at | Passages |',
+      '|---|---|---|---|---|',
+      ...rows.map((r) =>
+        r.isWhole
+          ? `| ${r.question} | ${r.group} | read whole | read whole | - |`
+          : `| ${r.question} | ${r.group} | ${r.factAt || '**missed**'} | ${r.answerAt || '**missed**'} | ${r.passages} |`
+      ),
       '',
     ].join('\n')
 
     writeFileSync(path.join(__dirname, 'search-score.md'), report)
-    console.log(report)
-  })
+    console.log(report.split('## Every question')[0])
+    console.log(
+      report
+        .split('\n')
+        .filter((l) => /\*\*missed\*\*|read whole \|/.test(l))
+        .join('\n')
+    )
+  }, 900_000)
 })

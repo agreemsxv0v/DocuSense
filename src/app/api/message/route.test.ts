@@ -23,6 +23,11 @@ const m = vi.hoisted(() => {
 vi.mock('@kinde-oss/kinde-auth-nextjs/server', () => ({
   getKindeServerSession: () => ({ getUser: m.getUser }),
 }))
+// only Next's own server can run work after a response
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  after: vi.fn(),
+}))
 vi.mock('@/db', () => ({
   db: {
     file: { findMany: m.findFiles },
