@@ -79,3 +79,10 @@ describe('words that are not mistakes', () => {
     expect(typoNote('what is the rankk', 'the rank and the rink and the ranks')).toContain('ask which they meant')
   })
 })
+
+describe('asking for a file', () => {
+  it('does not take "word" for a misspelled "work"', async () => {
+    const { findLikelyTypos } = await import('./question')
+    expect(findLikelyTypos('can you give me summary in word format', 'How networks work. A form of data.')).toEqual([])
+  })
+})

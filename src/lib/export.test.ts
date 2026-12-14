@@ -173,3 +173,10 @@ describe('file size', () => {
     expect(formatSize(1_500_000)).toBe('1.4 MB')
   })
 })
+
+describe('plurals in a file', () => {
+  it('are found when the document has the singular, and the other way round', () => {
+    const source = 'the topology of a network, its classes, a switch and many devices'
+    expect(findUnverified('Topologies, Class, Switches and Device', source)).toEqual([])
+  })
+})
