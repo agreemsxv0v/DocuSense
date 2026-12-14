@@ -17,7 +17,13 @@ export const SECTION_LABEL = 'Section: '
 const SMALLEST = 300
 const MAX_PATH = 200
 
-type Line = { text: string; level?: number; isRow?: boolean }
+type Line = {
+  text: string
+  level?: number
+  isRow?: boolean
+  /** a header or footer that every page has */
+  isRepeated?: boolean
+}
 
 const NAMED = /^(chapter|section|part|appendix|article)\s+[\dIVX]+\b/i
 const NUMBERED = /^(\d+(?:\.\d+)+)\.?\s+\p{Lu}/u
@@ -116,7 +122,8 @@ const readLines = (documents: Document[]) => {
       const text = raw.trim()
       const look = looks?.[i]
       const isRow = (look?.cells ?? 1) > 1 || /^\|.*\|$|\S \| \S/.test(text)
-      if (!text || isRow || isRepeated(text) || !/\p{L}/u.test(text)) return { text: raw, isRow }
+      if (isRepeated(text)) return { text: raw, isRepeated: true }
+      if (!text || isRow || !/\p{L}/u.test(text)) return { text: raw, isRow }
 
       if (text === styled[next]?.text) return { text, level: styled[next++]!.level }
 
@@ -135,6 +142,16 @@ const readLines = (documents: Document[]) => {
       return { text: raw }
     })
   })
+}
+
+const columns = (row: string) => row.split('|').length
+
+/** The first row of the table that a page ends with, if it ends with one. */
+const tableAtTheFoot = (lines: Line[]) => {
+  const body = lines.filter((line) => line.text.trim() && !line.isRepeated)
+  let start = body.length
+  while (start > 0 && body[start - 1]!.isRow) start--
+  return body[start]?.text
 }
 
 /** A line longer than a whole piece, broken after sentences where it can be. */
@@ -156,6 +173,8 @@ export const splitByStructure = (documents: Document[], size = CHUNK_SIZE, overl
   const chunks: string[] = []
   // the headings in force, carried from one page to the next
   let headings: { level: number; text: string }[] = []
+  // the column titles of a table that reached the foot of the last page
+  let openTable: string | undefined
 
   readLines(documents).forEach((lines, pageIndex) => {
     const page = documents[pageIndex]!.metadata?.loc?.pageNumber
@@ -186,7 +205,14 @@ export const splitByStructure = (documents: Document[], size = CHUNK_SIZE, overl
       path = headings.map((h) => h.text).join(' > ').slice(-MAX_PATH)
     }
 
-    for (const line of lines) {
+    // a table going on from the page before gets its column titles again
+    const first = lines.find((line) => line.text.trim() && !line.isRepeated)
+    const goesOn =
+      openTable && first?.isRow && first.text !== openTable && columns(first.text) === columns(openTable)
+    const pageLines: Line[] = goesOn ? [{ text: openTable!, isRow: true }, ...lines] : lines
+    openTable = tableAtTheFoot(pageLines)
+
+    for (const line of pageLines) {
       if (line.level) {
         // a heading of the same rank or higher starts a new topic, one below it goes on
         const isNewTopic = line.level <= (headings.at(-1)?.level ?? 0)

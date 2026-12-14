@@ -1,6 +1,7 @@
 // Reads the text of a PDF, one document per page, and notes how each line looks:
-// its font size, and whether it is split into cells like a table row. The text
-// itself is the same as LangChain's PDFLoader gives.
+// its font size, and whether it is split into cells like a table row. A PDF does
+// not store spaces between things that are merely placed apart, so they are put
+// back: "KY-55 | 315 kg", not "KY-55315 kg", which no search for KY-55 would find.
 
 import { Document } from 'langchain/document'
 
@@ -10,6 +11,16 @@ export type LineLook = {
   /** separate pieces with a wide gap between them */
   cells: number
 }
+
+/** Written between two cells of a line. */
+export const CELL_GAP = ' | '
+
+// gaps between two pieces of text, as parts of the font size
+const WORD_GAP = 0.15
+const COLUMN_GAP = 0.7
+
+// a bullet or a number in front of a line is set apart, but is not a cell
+const MARKER = /^\s*([•▪◦‣*–-]|\d+[.)]|\d+(\.\d+)+\.?|[A-Za-z][.)])\s*$/
 
 type Item = { str: string; transform: number[]; width: number }
 type Pdf = {
@@ -38,27 +49,48 @@ export const readPdf = async (blob: Blob) => {
     const { items } = await (await pdf.getPage(pageNumber)).getTextContent()
     if (!items.length) continue
 
-    let text = ''
+    const lines = ['']
     let lastY: number | undefined
-    let end = 0
+    // where the last visible text of the line ended
+    let end: number | undefined
     const looks: LineLook[] = [{ size: 0, cells: 1 }]
 
     for (const item of items) {
       const [, , skew = 0, height = 0, x = 0, y = 0] = item.transform
       // a new height on the page starts a new line
       const isNewLine = !(lastY === y || !lastY)
-      if (isNewLine) looks.push({ size: 0, cells: 1 })
-      text += isNewLine ? `\n${item.str}` : item.str
+      if (isNewLine) {
+        lines.push('')
+        looks.push({ size: 0, cells: 1 })
+        end = undefined
+      }
       lastY = y
 
-      const look = looks[looks.length - 1]!
-      if (!item.str.trim()) continue
+      const last = lines.length - 1
+      const look = looks[last]!
+      if (!item.str.trim()) {
+        lines[last] += item.str
+        continue
+      }
+
       const size = Math.hypot(skew, height)
-      if (look.size && x - end > size * 1.5) look.cells++
+      let text = item.str
+      if (end !== undefined) {
+        const gap = x - end
+        if (gap > size * COLUMN_GAP && !MARKER.test(lines[last]!)) {
+          lines[last] = lines[last]!.trimEnd() + CELL_GAP
+          text = text.trimStart()
+          look.cells++
+        } else if (gap > size * WORD_GAP && !/\s$/.test(lines[last]!) && !/^\s/.test(text)) {
+          text = ` ${text}`
+        }
+      }
+      lines[last] += text
       look.size = Math.max(look.size, size)
       end = x + item.width
     }
 
+    const text = lines.join('\n')
     documents.push(new Document({ pageContent: text, metadata: { loc: { pageNumber }, looks } }))
   }
 
