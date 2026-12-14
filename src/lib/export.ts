@@ -109,12 +109,23 @@ const PLAIN_WORDS = new Set(
   third time title tools total type types update value values week weeks work year years
   abnormal analysis assessment conclusion finding findings future highlights indicators insights interpretation
   level levels measurement measurements normal observation observations parameter parameters physical
-  recommendation recommendations suggested test tests vital vitals`
+  recommendation recommendations suggested test tests utilities utility vital vitals`
     .split(/\s+/)
     .filter(Boolean)
 )
 
 const singular = (word: string) => (word.length > 3 ? word.replace(/s$/, '') : word)
+
+/** The word, and what it may look like as one or as many: "topologies" is also "topology". */
+const forms = (word: string) => [
+  word,
+  singular(word),
+  `${word}s`,
+  `${word}es`,
+  word.replace(/ies$/, 'y'),
+  word.replace(/(s|x|ch|sh)es$/, '$1'),
+  word.replace(/y$/, 'ies'),
+]
 
 const lower = (text: string) =>
   text
@@ -151,7 +162,7 @@ export const findUnverified = (text: string, source: string, question = '') => {
     const word = match[0]
     const base = withoutPossessive(word)
     const key = base.toLowerCase()
-    if (words.has(key) || words.has(singular(key)) || words.has(`${key}s`)) continue
+    if (forms(key).some((form) => words.has(form))) continue
     if (PLAIN_WORDS.has(key) || PLAIN_WORDS.has(singular(key))) continue
     const isAcronym = /^\p{Lu}{2,}$/u.test(base)
     const isName = /^\p{Lu}\p{Ll}+$/u.test(base)
