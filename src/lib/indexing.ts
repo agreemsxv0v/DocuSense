@@ -2,14 +2,14 @@
 
 import { Document } from 'langchain/document'
 
-import { extractText, getExtension } from './documents'
+import { docxHeadings, extractText, getExtension } from './documents'
 import { searchQuestion, type Turn } from './follow-up'
 import { embed, EMBEDDING_BATCH } from './gemini'
 import { combine } from './hybrid'
 import { documentsFromExtractedText } from './ocr'
 import { readPdf } from './pdf-read'
 import { getIndex, namespaceOf } from './pinecone'
-import { hasLikelyTypo, needsWholeDocument } from './question'
+import { hasLikelyTypo, needsWholeDocument, searchWords } from './question'
 import type { FoundPassage } from './retrieval'
 import { splitByStructure } from './structure'
 
@@ -60,7 +60,14 @@ export const loadDocuments = async (blob: Blob, fileName: string) => {
   const extension = getExtension(fileName) ?? 'pdf'
   if (extension === 'pdf') return readPdf(blob)
 
-  return [new Document({ pageContent: await extractText(blob, extension) })]
+  // plain text loses which paragraphs of a Word file were headings, so that is noted
+  const headings = extension === 'docx' ? await docxHeadings(blob) : []
+  return [
+    new Document({
+      pageContent: await extractText(blob, extension),
+      metadata: headings.length ? { headings } : {},
+    }),
+  ]
 }
 
 const toChunks = (documents: Document[]) => {
@@ -261,7 +268,7 @@ export const getContext = async (
       const byMeaning = await findPassages(file, documents, vector!, topK, onStep, isUrgent)
       // and by the words themselves, which finds codes and names meaning misses
       const matches = combine(
-        query,
+        searchWords(query, wholeText(documents)),
         toChunks(documents),
         byMeaning,
         files.length > 1 ? file.name : undefined

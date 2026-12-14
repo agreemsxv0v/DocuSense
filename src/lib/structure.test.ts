@@ -39,11 +39,11 @@ describe('splitByStructure with plain text', () => {
 
   it('knows headings written as titles, numbers or markdown', () => {
     const chunks = split(
-      [`Sick leave`, sentences('note', 8), `2.1 Notice periods`, sentences('notice', 8), `## Pay day`, sentences('wage', 8)].join('\n\n')
+      [`Sick leave`, sentences('note', 8), `2.4 Notice periods`, sentences('notice', 8), `## Pay day`, sentences('wage', 8)].join('\n\n')
     )
     expect(chunks.map((chunk) => chunk.split('\n')[0])).toEqual([
       'Section: Sick leave',
-      'Section: 2.1 Notice periods',
+      'Section: 2.4 Notice periods',
       'Section: Pay day',
     ])
   })
