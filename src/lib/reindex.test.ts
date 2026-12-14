@@ -99,6 +99,7 @@ describe('a file indexed the old way', () => {
   it('has both its old and its new pieces removed when deleted', async () => {
     indexTheOldWay('s')
     indexTheOldWay('s_v2')
+    indexTheOldWay('s_v3')
     await indexDocuments('s', [new Document({ pageContent: page(1, 500) })])
     await deleteChunks('s')
     expect(m.spaces.size).toBe(0)
@@ -122,6 +123,6 @@ describe('pieces already saved', () => {
       (n) => new Document({ pageContent: `# Part ${n}\n${page(n, 700)}\n| a | b |\n| 1 | 2 |`, metadata: { loc: { pageNumber: n } } })
     )
     const fingerprint = createHash('sha256').update(splitByStructure(sample).join('\f')).digest('hex').slice(0, 12)
-    expect({ version: namespaceOf('f'), fingerprint }).toEqual({ version: 'f_v3', fingerprint: '3d54f7203dc4' })
+    expect({ version: namespaceOf('f'), fingerprint }).toEqual({ version: 'f_v4', fingerprint: '3d54f7203dc4' })
   })
 })

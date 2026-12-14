@@ -4,7 +4,7 @@ import { EMBEDDING_DIMENSIONS } from './gemini'
 export const INDEX_NAME = 'docusense'
 
 // raised when files are cut into pieces differently, so old pieces are never mixed in
-export const CHUNKING = 3
+export const CHUNKING = 4
 
 /** Where a file's pieces are kept in the index. */
 export const namespaceOf = (fileId: string) => `${fileId}_v${CHUNKING}`
