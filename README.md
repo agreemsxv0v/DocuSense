@@ -149,6 +149,8 @@ If a step fails, read the terminal running `npm run dev` and see [Troubleshootin
 | `GEMINI_EMBEDDING_MODEL` | No | Defaults to `gemini-embedding-001` |
 | `NEXT_PUBLIC_UPI_ID` | No | Your UPI ID for donations, like `name@bank`. Without it the Donate button is switched off and says so |
 | `NEXT_PUBLIC_UPI_NAME` | No | The name shown in the UPI app. Default `DocuSense` |
+| `NEXT_PUBLIC_LINKEDIN_URL` | No | Your LinkedIn link for the "Behind DocuSense" page (`/about`). `https://` only. Without it the button is not shown |
+| `NEXT_PUBLIC_RESUME_URL` | No | Link to your resume for the `/about` page. `https://` only. Without it the button is not shown |
 | `STRIPE_SECRET_KEY` | No | Subscriptions only, which are switched off |
 | `STRIPE_WEBHOOK_SECRET` | No | Subscriptions only, which are switched off |
 

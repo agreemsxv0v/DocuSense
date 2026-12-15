@@ -68,6 +68,15 @@ const MobileNav = () => {
                         <li className='my-3 h-px w-full bg-gray-300 dark:bg-zinc-700' />
                         <li>
                             <Link
+                                onClick={() => closeOnCurrent('/about')}
+                                className='flex items-center w-full font-semibold'
+                                href='/about'>
+                                Behind DocuSense
+                            </Link>
+                        </li>
+                        <li className='my-3 h-px w-full bg-gray-300 dark:bg-zinc-700' />
+                        <li>
+                            <Link
                                 onClick={() =>
                                     closeOnCurrent('/support')
                                 }

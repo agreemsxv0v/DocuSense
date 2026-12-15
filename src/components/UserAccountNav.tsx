@@ -63,6 +63,10 @@ const UserAccountNav = async ({
                 <DropdownMenuSeparator />
 
                 <DropdownMenuItem asChild>
+                    <Link href='/about'>Behind DocuSense</Link>
+                </DropdownMenuItem>
+
+                <DropdownMenuItem asChild>
                     {subscriptionPlan?.isSubscribed ? (
                         <Link href='/dashboard/billing'>
                             Manage Subscription

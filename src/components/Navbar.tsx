@@ -48,6 +48,14 @@ const Navbar = async () => {
                                         Try it
                                     </Link>
                                     <Link
+                                        href='/about'
+                                        className={buttonVariants({
+                                            variant: 'ghost',
+                                            size: 'sm',
+                                        })}>
+                                        Behind DocuSense
+                                    </Link>
+                                    <Link
                                         href='/support'
                                         className={buttonVariants({
                                             variant: 'ghost',
