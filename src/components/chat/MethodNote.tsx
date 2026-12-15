@@ -14,7 +14,7 @@ const MethodNote = ({
     /** works out a new answer in place of a saved one */
     onAskAgain?: () => void
 }) => {
-    const { parts, ms, found, cached, model, fellBack } = parseRetrieval(retrieval)
+    const { parts, ms, found, cached, model, fellBack, partial } = parseRetrieval(retrieval)
     const Icon = parts ? ScanSearch : BookOpen
     const answeredBy = model && (model === 'backup' ? BACKUP_MODEL : MODELS[model])
 
@@ -35,7 +35,9 @@ const MethodNote = ({
         )}
         <p className='mt-1 flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400'>
             <Icon className={`h-3.5 w-3.5 shrink-0 ${parts ? 'text-blue-500' : ''}`} />
-            {parts
+            {partial
+                ? `Partial search: only ${partial.done} of ${partial.total} parts of the file were ready, so this may miss something`
+                : parts
                 ? `RAG: searched and read ${parts} matching ${parts === 1 ? 'part' : 'parts'}`
                 : isMultiFile
                   ? 'Read all of the files'

@@ -12,7 +12,7 @@ vi.mock('./gemini', () => ({ EMBEDDING_BATCH: 20, embed: m.embed }))
 vi.mock('./follow-up', () => ({ searchQuestion: m.searchQuestion }))
 vi.mock('./pinecone', () => ({
   namespaceOf: (fileId: string) => fileId,
-  getIndex: async () => ({ fetch: m.fetch, upsert: m.upsert }),
+  getIndex: async () => ({ fetch: m.fetch, upsert: m.upsert, listPaginated: async () => ({ vectors: [] }) }),
 }))
 
 import { getContext, indexDocuments, indexingPlan } from './indexing'

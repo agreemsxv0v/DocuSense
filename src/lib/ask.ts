@@ -7,7 +7,7 @@ import { getContext, type Later } from './indexing'
 import { BACKUP_MODEL, MODELS, type AnsweringModel, type ModelChoice } from './models'
 import { SYSTEM_PROMPT } from './prompt'
 import { needsCalculation, typoNote } from './question'
-import { withFound, withModel } from './retrieval'
+import { withFound, withModel, withPartial } from './retrieval'
 import { closeOpenBlock, summarizeExports, verifyExports } from './export'
 import { getExtension, readSheets } from './documents'
 import { fillRows, hasRowsRequest, ROWS_INSTRUCTION } from './table-rows'
@@ -49,6 +49,22 @@ const MODEL_IDS: Record<AnsweringModel, string | undefined> = {
   backup: BACKUP_MODEL.id,
 }
 
+type Partial = { name: string; done: number; total: number }
+
+/** What the user is told when the part of a large file that is ready has nothing for the question. */
+export const notReadyAnswer = (partial: Partial[]) => {
+  const list = partial.map((p) => `${p.done} of ${p.total} parts of "${p.name}"`).join(', ')
+  return `This file is still being prepared for search (${list}), and nothing in the parts that are ready matches your question. I can't say whether the answer is in it yet, so I won't guess. It keeps preparing while this page is open: please ask again in a few minutes.`
+}
+
+const contentLabel = (context: { isComplete: boolean; partial: Partial[] }) => {
+  if (context.partial.length) {
+    const list = context.partial.map((p) => `${p.done} of ${p.total} parts of "${p.name}"`).join(', ')
+    return `PARTIAL SEARCH (only ${list} are prepared for search; the passages below are the best from those and from a search of all of the words)`
+  }
+  return context.isComplete ? 'FULL CONTENT' : 'ONLY SOME PARTS'
+}
+
 const isSpreadsheet = (file: StoredFile) => /\.(csv|xlsx)$/i.test(file.name)
 
 /** The rows of every spreadsheet among the files. */
@@ -88,12 +104,28 @@ export const askAboutFiles = async ({
   onAnswer?: (text: string) => Promise<void>
   onLater?: Later
   /** a file's search index is complete, which may be news to whoever shows its state */
-  onIndexed?: (fileId: string) => unknown
+  onIndexed?: (fileId: string, total: number) => unknown
 }) => {
   const context = await getContext(files, message, (step) => onStep?.(step), history, onLater, onIndexed)
 
-  const method = context.parts ? withFound(`rag:${context.parts}`, context.found) : 'full'
+  const method = withPartial(
+    context.parts ? withFound(`rag:${context.parts}`, context.found) : 'full',
+    context.partial
+  )
   onStep?.('writing')
+
+  // nothing found in what is ready: a guess would pass for an answer, so say what is wrong instead
+  if (context.partial.length && !context.found.length) {
+    const text = notReadyAnswer(context.partial)
+    onMethod?.(method)
+    await onAnswer?.(text)
+    return new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(text))
+        controller.close()
+      },
+    })
+  }
 
   // only when everything was read can a word be said to be missing from the document
   const note = context.isComplete ? typoNote(message, context.text) : ''
@@ -117,7 +149,7 @@ export const askAboutFiles = async ({
       })),
       {
         role: 'user',
-        text: `TODAY IS ${today()}.\n\n${context.isComplete ? 'FULL CONTENT' : 'ONLY SOME PARTS'} OF ${files.map((f) => `"${f.name}"`).join(', ')}:\n\n${context.text}\n\nQUESTION: ${message}${note}${rowsNote}`,
+        text: `TODAY IS ${today()}.\n\n${contentLabel(context)} OF ${files.map((f) => `"${f.name}"`).join(', ')}:\n\n${context.text}\n\nQUESTION: ${message}${note}${rowsNote}`,
       },
     ],
     onComplete: async (answer, isCutOff) => {

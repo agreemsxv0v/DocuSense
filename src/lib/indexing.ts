@@ -5,13 +5,15 @@ import { Document } from 'langchain/document'
 import { docxHeadings, extractText, getExtension } from './documents'
 import { searchQuestion, type Turn } from './follow-up'
 import { embed, EMBEDDING_BATCH } from './gemini'
-import { combine } from './hybrid'
+import { combine, KEYWORD_EXTRA } from './hybrid'
 import { documentsFromExtractedText } from './ocr'
 import { readPdf } from './pdf-read'
 import { getIndex, namespaceOf } from './pinecone'
 import { hasLikelyTypo, needsWholeDocument, searchWords } from './question'
 import type { FoundPassage } from './retrieval'
-import { splitByStructure } from './structure'
+import { AFTER_ANSWER_BUDGET_MS } from '@/config/large-index'
+import { continueIndexing, indexState, type IndexFile } from './large-index'
+import { chunkId, saveBatch, toChunks } from './save-chunks'
 
 const TOP_K = 8
 
@@ -68,36 +70,6 @@ export const loadDocuments = async (blob: Blob, fileName: string) => {
       metadata: headings.length ? { headings } : {},
     }),
   ]
-}
-
-export const toChunks = (documents: Document[]) => {
-  const texts = splitByStructure(documents)
-  if (!texts.length) throw new Error('No readable text found in this file')
-  return texts
-}
-
-export const chunkId = (fileId: string, i: number) => `${fileId}-${i}`
-
-/**
- * Saves some pieces, named by their place in the file, unless they are saved already. Pieces keep
- * their name whatever order they are saved in, so saving one twice only writes it again.
- */
-export const saveBatch = async (fileId: string, places: number[], batch: string[], isUrgent = false) => {
-  const index = await getIndex()
-  const ids = places.map((place) => chunkId(fileId, place))
-  const { records } = await index.fetch({ namespace: namespaceOf(fileId), ids })
-
-  // saved by an earlier try; a piece that reads differently now is saved again
-  if (ids.every((id, j) => records[id]?.metadata?.text === batch[j])) {
-    return { vectors: ids.map((id) => records[id]!.values!), isNew: false }
-  }
-
-  const embedded = await embed(batch, 'RETRIEVAL_DOCUMENT', isUrgent)
-  await index.upsert({
-    namespace: namespaceOf(fileId),
-    records: batch.map((text, j) => ({ id: ids[j]!, values: embedded[j]!, metadata: { text } })),
-  })
-  return { vectors: embedded, isNew: true }
 }
 
 /**
@@ -178,7 +150,7 @@ const search = async (fileId: string, vector: number[], topK: number) => {
   return matches.map((match) => String(match.metadata?.text ?? ''))
 }
 
-type StoredFile = { id: string; name: string; url: string; extractedText?: string | null }
+type StoredFile = IndexFile & { name: string; url: string; extractedText?: string | null }
 type OnStep = (step: 'opening' | 'searching' | 'preparing') => void
 
 export const downloadDocuments = async (file: StoredFile) => {
@@ -239,6 +211,48 @@ const findPassages = async (
     .map(({ text }) => text)
 }
 
+// how many passages a search of an incompletely prepared file may use: the usual passages by meaning
+// and by words, with the words carrying what the pieces not yet prepared cannot
+const PARTIAL_PASSAGES = TOP_K + KEYWORD_EXTRA
+
+/** A file that is only partly prepared for search, as far as a question was concerned. */
+export type PartialSearch = { name: string; done: number; total: number }
+
+/**
+ * Passages for a file too big to send whole. When all of it is saved they are the closest in meaning.
+ * When it is not, only the saved pieces can be searched by meaning, so those are what is returned, and
+ * the rest of the file is searched by its words by the caller. A file that is not complete is never
+ * searched as though it were, and what is left of it is prepared once the answer has been sent.
+ */
+const findInLargeFile = async (
+  file: StoredFile,
+  documents: Document[],
+  query: string,
+  vector: number[] | undefined,
+  topK: number,
+  onStep: OnStep,
+  onIndexed?: (fileId: string, total: number) => unknown,
+  onLater?: Later
+) => {
+  onStep('searching')
+  const total = toChunks(documents).length
+  const state = await indexState(file, total)
+
+  if (state.isComplete) {
+    if (!vector) throw new Error('The question could not be embedded')
+    await onIndexed?.(file.id, total)
+    return { passages: await search(file.id, vector, topK), partial: null }
+  }
+
+  // the pieces that match this question go first, so the next one is better served
+  onLater?.(file.id, async () => {
+    await continueIndexing({ file, documents, question: query, budgetMs: AFTER_ANSWER_BUDGET_MS })
+  })
+
+  const passages = state.done > 0 && vector ? await search(file.id, vector, topK).catch(() => []) : []
+  return { passages, partial: { name: file.name, done: state.done, total } as PartialSearch }
+}
+
 /**
  * What Gemini needs to answer: the whole text of the files, or the parts of
  * each that match the question (RAG). With several files every part is headed
@@ -253,7 +267,7 @@ export const getContext = async (
   history: Turn[] = [],
   onLater?: Later,
   /** called when a file's index is known to be complete */
-  onIndexed?: (fileId: string) => unknown
+  onIndexed?: (fileId: string, total: number) => unknown
 ) => {
   onStep('opening')
   const loaded = await Promise.all(
@@ -268,31 +282,58 @@ export const getContext = async (
     isComplete: true,
     parts: 0,
     found: [] as FoundPassage[],
+    partial: [] as PartialSearch[],
     text: loaded
       .map(({ file, documents }) => heading(file) + wholeText(documents))
       .join('\n\n'),
   })
 
   const bestParts = async (isUrgent: boolean, query = question) => {
-    const [vector] = await embed([query], 'RETRIEVAL_QUERY')
+    // a question can still be answered from the words when the embedding limit is reached, but
+    // only for a file that is not fully prepared, which is searched by its words as well anyway
+    let vector: number[] | undefined
+    let vectorError: unknown
+    try {
+      vector = (await embed([query], 'RETRIEVAL_QUERY'))[0]
+    } catch (error) {
+      vectorError = error
+    }
+    const needVector = () => {
+      if (!vector) throw vectorError
+      return vector
+    }
     // each file gets a share, so comparing them stays possible
     const topK = Math.max(3, Math.ceil(TOP_K / files.length))
 
     const sections: string[] = []
     const found: FoundPassage[] = []
+    const partial: PartialSearch[] = []
     for (const { file, documents } of loaded) {
-      const byMeaning = await findPassages(file, documents, vector!, topK, onStep, isUrgent, onIndexed)
+      let byMeaning: string[]
+      let incomplete: PartialSearch | null = null
+      if (fitsInOneRequest(documents)) {
+        byMeaning = await findPassages(file, documents, needVector(), topK, onStep, isUrgent, (id) => onIndexed?.(id, 0))
+      } else {
+        const result = await findInLargeFile(file, documents, query, vector, topK, onStep, onIndexed, onLater)
+        byMeaning = result.passages
+        incomplete = result.partial
+      }
+      if (incomplete) partial.push(incomplete)
+
       // and by the words themselves, which finds codes and names meaning misses
       const matches = combine(
         searchWords(query, wholeText(documents)),
         toChunks(documents),
         byMeaning,
-        files.length > 1 ? file.name : undefined
+        files.length > 1 ? file.name : undefined,
+        incomplete
+          ? { keywordLimit: PARTIAL_PASSAGES, extra: Math.max(KEYWORD_EXTRA, PARTIAL_PASSAGES - byMeaning.length) }
+          : undefined
       )
       found.push(...matches.found)
       sections.push(heading(file) + matches.passages.join('\n\n---\n\n'))
     }
-    return { isComplete: false, parts: found.length, found, text: sections.join('\n\n') }
+    return { isComplete: false, parts: found.length, found, partial, text: sections.join('\n\n') }
   }
 
   const allDocuments = loaded.flatMap(({ documents }) => documents)

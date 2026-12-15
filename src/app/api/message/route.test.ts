@@ -72,7 +72,7 @@ describe('POST /api/message', () => {
     m.findMessages.mockResolvedValue([])
     m.createMessage.mockResolvedValue({ id: 'q1' })
     m.deleteMessages.mockResolvedValue({ count: 1 })
-    m.getContext.mockResolvedValue({ isComplete: true, parts: 0, text: 'content' })
+    m.getContext.mockResolvedValue({ isComplete: true, parts: 0, found: [], partial: [], text: 'content' })
   })
 
   describe('before anything is saved', () => {
@@ -115,8 +115,8 @@ describe('POST /api/message', () => {
   it('clears "partly indexed" on a file once its index is found complete, and only then', async () => {
     m.updateFiles.mockResolvedValue({ count: 1 })
     m.getContext.mockImplementation(async (_files, _question, _onStep, _history, _onLater, onIndexed) => {
-      await onIndexed('f1')
-      return { isComplete: false, parts: 0, found: [], text: 'context' }
+      await onIndexed('f1', 434)
+      return { isComplete: false, parts: 0, found: [], partial: [], text: 'context' }
     })
     m.streamChat.mockImplementation(async ({ onComplete }) => {
       await onComplete('Hi')
@@ -126,7 +126,7 @@ describe('POST /api/message', () => {
 
     expect(m.updateFiles).toHaveBeenCalledWith({
       where: { id: 'f1', processingStage: 'PARTIAL' },
-      data: { processingStage: null },
+      data: { processingStage: null, chunksTotal: 434, chunksDone: 434 },
     })
   })
 
@@ -235,6 +235,8 @@ describe('POST /api/message', () => {
       m.getContext.mockResolvedValue({
         isComplete: true,
         parts: 0,
+        found: [],
+        partial: [],
         text: '[Page 3]\nNew hires receive a laptop budget of EUR 1,430.',
       })
     })

@@ -128,9 +128,12 @@ export const POST = async (req: NextRequest) => {
           onStep: (step) => send({ step }),
           onLater: (fileId, work) => void later.push({ fileId, work }),
           // a file shown as partly indexed is ready now
-          onIndexed: (fileId) =>
+          onIndexed: (fileId, total) =>
             db.file
-              .updateMany({ where: { id: fileId, processingStage: PARTLY_INDEXED }, data: { processingStage: null } })
+              .updateMany({
+                where: { id: fileId, processingStage: PARTLY_INDEXED },
+                data: { processingStage: null, ...(total > 0 && { chunksTotal: total, chunksDone: total }) },
+              })
               .catch((e) => console.error('Could not update the file', e)),
           // saved with the answer, to show how it was produced
           onMethod: (method) => {

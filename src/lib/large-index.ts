@@ -11,7 +11,7 @@ import { PARTLY_INDEXED } from './file-state'
 import { EMBEDDING_BATCH } from './gemini'
 import { rankByKeywords } from './hybrid'
 import { prismaLease, type Lease } from './index-lease'
-import { chunkId, saveBatch, toChunks } from './indexing'
+import { chunkId, saveBatch, toChunks } from './save-chunks'
 import { getIndex, namespaceOf } from './pinecone'
 import type { Document } from 'langchain/document'
 
@@ -178,3 +178,19 @@ export const continueIndexing = async ({
 }
 
 export { chunkId }
+
+export type IndexState = { done: number; total: number; isComplete: boolean }
+
+/**
+ * How much of a file is saved in the search index, and whether that is all of it. The file's recorded
+ * progress answers when it says everything is saved; otherwise the saved pieces are listed, because
+ * pieces are no longer saved in order, so the last one being there says nothing about the others.
+ */
+export const indexState = async (file: IndexFile, total: number): Promise<IndexState> => {
+  if (file.chunksTotal === total && (file.chunksDone ?? 0) >= total) {
+    return { done: total, total, isComplete: true }
+  }
+  const saved = await listSaved(file.id)
+  const done = Array.from(saved).filter((place) => place < total).length
+  return { done, total, isComplete: done >= total }
+}

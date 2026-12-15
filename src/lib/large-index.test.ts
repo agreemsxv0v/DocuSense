@@ -87,7 +87,7 @@ vi.mock('./pinecone', () => ({
 import { LEASE_MS } from '@/config/large-index'
 import { prismaLease } from './index-lease'
 import { continueIndexing, embeddingOrder, listSaved } from './large-index'
-import { toChunks } from './indexing'
+import { toChunks } from './save-chunks'
 import { documentsFromExtractedText } from './ocr'
 
 // about 790,000 characters: 434 pieces, over what can be sent whole
