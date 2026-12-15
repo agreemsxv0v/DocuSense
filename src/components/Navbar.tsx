@@ -48,12 +48,12 @@ const Navbar = async () => {
                                         Try it
                                     </Link>
                                     <Link
-                                        href='/pricing'
+                                        href='/support'
                                         className={buttonVariants({
                                             variant: 'ghost',
                                             size: 'sm',
                                         })}>
-                                        Pricing
+                                        Support
                                     </Link>
                                     <LoginLink
                                         className={buttonVariants({

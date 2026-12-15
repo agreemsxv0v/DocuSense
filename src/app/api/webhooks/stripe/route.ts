@@ -2,8 +2,12 @@ import { db } from '@/db'
 import { stripe } from '@/lib/stripe'
 import { headers } from 'next/headers'
 import type Stripe from 'stripe'
+import { SUBSCRIPTIONS_ENABLED } from '@/config/features'
 
 export async function POST(request: Request) {
+  // TEMPORARILY DISABLED: Subscription functionality retained for future use.
+  if (!SUBSCRIPTIONS_ENABLED) return new Response('Subscriptions are turned off.', { status: 410 })
+
   const body = await request.text()
   const signature = (await headers()).get('Stripe-Signature') ?? ''
 

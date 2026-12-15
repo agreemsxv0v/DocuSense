@@ -111,7 +111,7 @@ const ChatPanel = ({
                                 Back
                             </Link>
                             <Link
-                                href="/pricing"
+                                href="/support"
                                 className={`
                                 ${buttonVariants({
                                     variant: "secondary",
@@ -120,7 +120,7 @@ const ChatPanel = ({
                                 text-green-500 hover:text-green-600
                             `}
                             >
-                                Check our Plan
+                                Support DocuSense
                                 <ChevronRightCircle className="h-3 w-3 ml-1.5" />
                             </Link>
                         </div>

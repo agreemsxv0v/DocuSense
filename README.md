@@ -27,7 +27,7 @@ Create an account with each of these services. Their free tiers are enough to ru
 | [Google AI Studio](https://aistudio.google.com) | Gemini, which writes the answers |
 | [Pinecone](https://pinecone.io) | Searching inside large documents |
 
-Stripe (payments) is optional and not needed. See [Payments](#payments).
+DocuSense is free to use. Optional one-time donations go through Stripe and are not needed to run the app. See [Donations](#donations).
 
 ## Setup
 
@@ -147,8 +147,9 @@ If a step fails, read the terminal running `npm run dev` and see [Troubleshootin
 | `PINECONE_API_KEY` | Yes | From Pinecone |
 | `GEMINI_CHAT_MODEL` | No | Defaults to `gemini-flash-lite-latest` |
 | `GEMINI_EMBEDDING_MODEL` | No | Defaults to `gemini-embedding-001` |
-| `STRIPE_SECRET_KEY` | No | Payments only |
-| `STRIPE_WEBHOOK_SECRET` | No | Payments only |
+| `STRIPE_SECRET_KEY` | No | Donations only (use a `sk_test_` key until live payments are checked) |
+| `STRIPE_DONATION_WEBHOOK_SECRET` | No | Donations only: the signing secret of the `/api/webhooks/donations` endpoint |
+| `STRIPE_WEBHOOK_SECRET` | No | Subscriptions only, which are switched off |
 
 Restart `npm run dev` after changing `.env`.
 
@@ -192,9 +193,15 @@ Ask in the chat for a file, for example "summarize this as a PDF" or "give me th
 
 The Gemini free tier has per-minute limits. If you reach one, wait a minute and ask again.
 
-## Payments
+## Donations
 
-The pricing page includes a Pro plan, but payments have not been set up or tested in this version, so the upgrade button will not work. Everything else works without Stripe. To enable it you would need your own Stripe account, your own price ID in `src/config/stripe.ts`, both `STRIPE_` values and a webhook pointing to `/api/webhooks/stripe`.
+DocuSense is free and nothing is locked behind a payment. The `/support` page offers optional one-time donations of ₹49, ₹99 or ₹199 (in INR, through Stripe Checkout). A donation unlocks nothing.
+
+To try it, use Stripe **test mode**: set `STRIPE_SECRET_KEY` to a `sk_test_` key, add a webhook endpoint for `/api/webhooks/donations` (events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`) and put its signing secret in `STRIPE_DONATION_WEBHOOK_SECRET`. Run `npx prisma db push` once: it adds a separate `Donation` table and changes nothing else. The thank-you message is shown only after the server has asked Stripe whether the payment was made; the webhook records it, and handles the same event arriving twice. Before using live keys, check that the Stripe account can charge in INR and may accept donations.
+
+### Subscriptions (switched off)
+
+The Pro plan code is kept, switched off by `SUBSCRIPTIONS_ENABLED = false` in `src/config/features.ts`. While it is off, everyone has the Free plan, the upgrade checkout refuses to start, `/api/webhooks/stripe` answers 410, and `/pricing` and `/dashboard/billing` go to `/support`. Set the flag to `true` to bring it back (it also needs a price ID in `src/config/stripe.ts`, `STRIPE_WEBHOOK_SECRET` and the webhook). Donations are separate and work either way.
 
 ## Troubleshooting
 

@@ -16,6 +16,8 @@ vi.mock('stripe', () => ({
   },
 }))
 
+vi.mock('@/config/features', () => ({ SUBSCRIPTIONS_ENABLED: true }))
+
 import { getUserSubscriptionPlan } from './stripe'
 import { PLANS } from '@/config/stripe'
 

@@ -106,3 +106,24 @@ model GeminiUsage {
 
   @@id([day, model])
 }
+
+// One-time donations. Not linked to User or File, so nothing existing is touched.
+enum DonationStatus {
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+}
+
+model Donation {
+  id              String         @id @default(cuid())
+  stripeSessionId String         @unique @map(name: "stripe_session_id")
+  // in paise (4900 is Rs 49)
+  amount          Int
+  currency        String         @default("inr")
+  status          DonationStatus @default(PENDING)
+  // set when the donor was signed in
+  userId          String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}

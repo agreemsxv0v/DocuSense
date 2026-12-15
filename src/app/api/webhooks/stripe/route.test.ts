@@ -16,6 +16,8 @@ vi.mock('@/lib/stripe', () => ({
 }))
 vi.mock('@/db', () => ({ db: { user: { update: m.update, updateMany: m.updateMany } } }))
 
+vi.mock('@/config/features', () => ({ SUBSCRIPTIONS_ENABLED: true }))
+
 import { POST } from './route'
 
 const subscription = {
