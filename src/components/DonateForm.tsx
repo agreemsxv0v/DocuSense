@@ -2,7 +2,8 @@
 
 import { Button } from '@/components/ui/button'
 import { DEFAULT_DONATION, DONATION_AMOUNTS, NOT_CONFIRMED, THANK_YOU, type DonationAmount } from '@/config/donations'
-import { canOpenUpiApp, payeeFromEnv, upiLink } from '@/lib/upi'
+import IosPayPanel from '@/components/IosPayPanel'
+import { canOpenUpiApp, payeeFromEnv, platformOf, upiLink } from '@/lib/upi'
 import { cn } from '@/lib/utils'
 import { Heart } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -13,10 +14,14 @@ const DonateForm = () => {
   const [amount, setAmount] = useState<DonationAmount>(DEFAULT_DONATION)
   // set after the first render, so the page the server sends matches the browser's
   const [onPhone, setOnPhone] = useState(false)
+  const [onIphone, setOnIphone] = useState(false)
   const [clicked, setClicked] = useState(false)
   const [qr, setQr] = useState('')
 
-  useEffect(() => setOnPhone(canOpenUpiApp(navigator.userAgent)), [])
+  useEffect(() => {
+    setOnPhone(canOpenUpiApp(navigator.userAgent))
+    setOnIphone(platformOf(navigator.userAgent, navigator.maxTouchPoints) === 'ios')
+  }, [])
 
   // a new amount is a new code, and the thanks are for the last one
   useEffect(() => {
@@ -25,7 +30,8 @@ const DonateForm = () => {
   }, [amount])
 
   useEffect(() => {
-    if (!payee || onPhone || !clicked) return
+    // Android shows no code; computers and iPhones do (an iPhone cannot scan its own screen, but another phone can)
+    if (!payee || (onPhone && !onIphone) || !clicked) return
     let current = true
     QRCode.toDataURL(upiLink(payee, amount), { margin: 1, width: 240, errorCorrectionLevel: 'M' })
       .then((url) => current && setQr(url))
@@ -34,15 +40,20 @@ const DonateForm = () => {
       current = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the payee comes from the environment and never changes
-  }, [amount, onPhone, clicked])
+  }, [amount, onPhone, onIphone, clicked])
 
   const donate = () => {
     if (!payee) return
     setClicked(true)
-    if (onPhone) window.location.href = upiLink(payee, amount)
+    // Android opens its app chooser; an iPhone has none, so it gets a button for each app
+    if (onPhone && !onIphone) window.location.href = upiLink(payee, amount)
   }
 
   // once an amount is chosen and confirmed, only that amount and the way to pay are shown
+  if (payee && clicked && onIphone) {
+    return <IosPayPanel payee={payee} amount={amount} qr={qr} onChange={() => setClicked(false)} />
+  }
+
   if (payee && clicked) {
     return (
       <div role='status' className='mt-6 text-center'>
