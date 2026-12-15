@@ -64,8 +64,29 @@ first, but the two searches are not yet combined into one ranking (step 4).
 could not be verified: the free daily limit for indexing (1,000 requests) ran out during testing.
 The report is a text file, which the table fix does not touch. To be run again after the reset.
 
-**Not covered:** tables in Word files are still read one cell to a line, and an empty cell in a PDF
-table is not marked, so the values after it move one column left.
+## Passages with the codes in the question come first
+
+The one regression above is undone. Passages holding more of the codes typed in the question (letters
+with digits, such as E-37, HX-200 or KY-55) are now put first. No passage is added or removed, and
+chunk size and overlap are unchanged.
+
+| Questions | Measure | Before | After |
+|---|---|---|---|
+| E-37 on the HX-200 | rank | 4 | 1 |
+| First 30 | top 3 / first | 97% / 90% | 100% / 100% |
+| New, harder (52) | top 3 / first | 82% / 48% | 92% / 74% |
+| Table questions (8) | top 3 / first | 100% | 100% / 100% |
+
+21 questions rank better and none ranks worse. Most questions in this set name a code, so the gain on
+everyday questions without one is nil. This is a small part of step 4, done early.
+
+## Known limits, not fixed
+
+- A table in a Word file is read one cell to a line: rows are not kept together.
+- An empty cell in a PDF table is not marked: the values after it move one column left.
+
+Both are listed in the README and held by tests in `src/lib/tables.test.ts`, which will fail when
+either is fixed.
 
 ## Indexing on the live site
 
