@@ -58,6 +58,10 @@ const UserAccountNav = async ({
                     <Link href='/dashboard'>Dashboard</Link>
                 </DropdownMenuItem>
 
+                <ChangePhotoItem />
+
+                <DropdownMenuSeparator />
+
                 <DropdownMenuItem asChild>
                     {subscriptionPlan?.isSubscribed ? (
                         <Link href='/dashboard/billing'>
@@ -70,8 +74,6 @@ const UserAccountNav = async ({
                         </Link>
                     )}
                 </DropdownMenuItem>
-
-                <ChangePhotoItem />
 
                 <DropdownMenuSeparator />
 
