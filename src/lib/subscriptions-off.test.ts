@@ -100,18 +100,14 @@ describe('the subscription code is still there', () => {
   })
 })
 
-describe('donations stay separate', () => {
-  it('do not use the subscription flag, plans or webhook', () => {
-    for (const file of ['src/lib/donations.ts', 'src/app/api/donations/checkout/route.ts', 'src/app/api/webhooks/donations/route.ts']) {
-      const text = read(file)
-      expect(text, file).not.toMatch(/SUBSCRIPTIONS_ENABLED|config\/stripe|STRIPE_WEBHOOK_SECRET|getUserSubscriptionPlan/)
+describe('donations are by UPI, apart from Stripe', () => {
+  it('have no Stripe endpoint, no donation table, and no use of the subscription code', () => {
+    expect(existsSync(path.join(root, 'src/app/api/donations'))).toBe(false)
+    expect(existsSync(path.join(root, 'src/app/api/webhooks/donations'))).toBe(false)
+    expect(read('prisma/schema.prisma')).not.toMatch(/Donation/)
+
+    for (const file of ['src/lib/upi.ts', 'src/components/DonateForm.tsx', 'src/app/support/page.tsx', 'src/config/donations.ts']) {
+      expect(read(file), file).not.toMatch(/stripe|SUBSCRIPTIONS_ENABLED|getUserSubscriptionPlan|createStripeSession/i)
     }
-  })
-
-  it('leave the existing tables alone', () => {
-    const schema = read('prisma/schema.prisma')
-    const donation = schema.slice(schema.indexOf('model Donation'))
-
-    expect(donation).not.toMatch(/@relation|User\b|File\b/)
   })
 })

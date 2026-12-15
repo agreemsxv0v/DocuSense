@@ -1,32 +1,45 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
-import { DEFAULT_DONATION, DONATION_AMOUNTS, type DonationAmount } from '@/config/donations'
+import { DEFAULT_DONATION, DONATION_AMOUNTS, NOT_CONFIRMED, THANK_YOU, type DonationAmount } from '@/config/donations'
+import { canOpenUpiApp, payeeFromEnv, upiLink } from '@/lib/upi'
 import { cn } from '@/lib/utils'
-import { Heart, Loader2 } from 'lucide-react'
-import { useState } from 'react'
+import { Heart } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import QRCode from 'qrcode'
 
 const DonateForm = () => {
+  const payee = payeeFromEnv()
   const [amount, setAmount] = useState<DonationAmount>(DEFAULT_DONATION)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  // set after the first render, so the page the server sends matches the browser's
+  const [onPhone, setOnPhone] = useState(false)
+  const [clicked, setClicked] = useState(false)
+  const [qr, setQr] = useState('')
 
-  const donate = async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const response = await fetch('/api/donations/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount }),
-      })
-      const data = (await response.json()) as { url?: string; error?: string }
-      if (!response.ok || !data.url) throw new Error(data.error ?? 'Something went wrong.')
-      window.location.href = data.url
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong.')
-      setLoading(false)
+  useEffect(() => setOnPhone(canOpenUpiApp(navigator.userAgent)), [])
+
+  // a new amount is a new code, and the thanks are for the last one
+  useEffect(() => {
+    setClicked(false)
+    setQr('')
+  }, [amount])
+
+  useEffect(() => {
+    if (!payee || onPhone || !clicked) return
+    let current = true
+    QRCode.toDataURL(upiLink(payee, amount), { margin: 1, width: 240, errorCorrectionLevel: 'M' })
+      .then((url) => current && setQr(url))
+      .catch(() => current && setQr(''))
+    return () => {
+      current = false
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the payee comes from the environment and never changes
+  }, [amount, onPhone, clicked])
+
+  const donate = () => {
+    if (!payee) return
+    setClicked(true)
+    if (onPhone) window.location.href = upiLink(payee, amount)
   }
 
   return (
@@ -38,12 +51,11 @@ const DonateForm = () => {
             type='button'
             role='radio'
             aria-checked={amount === value}
-            disabled={loading}
             onClick={() => setAmount(value)}
             className={cn(
               'rounded-lg border px-4 py-3 text-lg font-semibold transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2',
-              'hover:border-blue-600 disabled:opacity-60',
+              'hover:border-blue-600',
               amount === value
                 ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
                 : 'border-zinc-200 dark:border-zinc-700'
@@ -53,14 +65,40 @@ const DonateForm = () => {
         ))}
       </div>
 
-      <Button className='mt-5 w-full' size='lg' disabled={loading} onClick={donate}>
-        {loading ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <Heart className='mr-2 h-4 w-4' />}
+      <Button className='mt-5 w-full' size='lg' disabled={!payee} onClick={donate}>
+        <Heart className='mr-2 h-4 w-4' />
         Support DocuSense
       </Button>
 
-      <p role='alert' className='mt-3 min-h-5 text-sm text-red-600'>
-        {error}
-      </p>
+      {!payee ? (
+        <p role='status' className='mt-3 text-sm text-zinc-500'>
+          Donations are not set up yet.
+        </p>
+      ) : null}
+
+      {payee && clicked ? (
+        <div role='status' className='mt-5 rounded-lg border p-4 text-center'>
+          {!onPhone ? (
+            <>
+              <p className='text-sm text-zinc-600 dark:text-zinc-400'>
+                Scan with a UPI app on your phone to pay <span className='font-semibold'>₹{amount}</span> to {payee.name}.
+              </p>
+              {qr ? (
+                // eslint-disable-next-line @next/next/no-img-element -- a data address made in the browser
+                <img src={qr} alt={`UPI QR code for ₹${amount}`} width={240} height={240} className='mx-auto my-3 rounded bg-white p-1' />
+              ) : (
+                <div className='mx-auto my-3 h-60 w-60 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800' />
+              )}
+              <p className='text-xs text-zinc-500'>
+                Or pay to <span className='font-mono'>{payee.id}</span>
+              </p>
+            </>
+          ) : null}
+          <p className='mt-3 text-sm'>{THANK_YOU}</p>
+        </div>
+      ) : null}
+
+      <p className='mt-3 text-xs text-zinc-500'>{NOT_CONFIRMED}</p>
     </div>
   )
 }
