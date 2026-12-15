@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import type { FileRejection } from 'react-dropzone'
 import { trpc } from '@/app/_trpc/client'
+import { MAX_UPLOAD_MB } from '@/config/limits'
 import { getExtension } from '@/lib/documents'
 import { useUploadThing } from '@/lib/uploadthing'
 import { useToast } from './ui/use-toast'
@@ -11,18 +12,18 @@ import { useToast } from './ui/use-toast'
  * Uploading one file, for the dashboard and the new chat page alike.
  * `onUploaded` runs once the file is saved.
  */
-export const useFileUpload = (isSubscribed: boolean, onUploaded: (file: { id: string }) => void) => {
+export const useFileUpload = (onUploaded: (file: { id: string }) => void) => {
     const [isUploading, setIsUploading] = useState(false)
     const [progress, setProgress] = useState(0)
     const [isSaved, setIsSaved] = useState(false)
 
     const { toast } = useToast()
-    const maxSizeMB = isSubscribed ? 16 : 4
+    const maxSizeMB = MAX_UPLOAD_MB
 
     const showError = (title: string, description: string) =>
         toast({ title, description, variant: 'destructive' })
 
-    const { startUpload } = useUploadThing(isSubscribed ? 'proPlanUploader' : 'freePlanUploader', {
+    const { startUpload } = useUploadThing('documentUploader', {
         onUploadError: (error) => {
             showError('Upload failed', error.message)
         },
@@ -70,7 +71,7 @@ export const useFileUpload = (isSubscribed: boolean, onUploaded: (file: { id: st
         }
         if (code === 'file-too-large') {
             const sizeMB = (file.size / (1024 * 1024)).toFixed(1)
-            return showError('File too large', `This file is ${sizeMB} MB. Your plan allows up to ${maxSizeMB} MB.`)
+            return showError('File too large', `This file is ${sizeMB} MB. The limit is ${maxSizeMB} MB.`)
         }
         return showError('File not accepted', errors[0]?.message ?? 'Please choose another file.')
     }

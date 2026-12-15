@@ -12,12 +12,12 @@ import { FILE_ACCEPT } from "@/lib/documents";
 import { useFileUpload } from "./useFileUpload";
 import { useRouter } from "next/navigation";
 
-const UploadDropzone = ({ isSubscribed }: { isSubscribed: boolean }) => {
+const UploadDropzone = () => {
 
     const router = useRouter()
 
     const { upload, explainRejection, isUploading, progress, step, maxSizeMB, dropzoneOptions } =
-        useFileUpload(isSubscribed, (file) => router.push(`/dashboard/${file.id}`))
+        useFileUpload((file) => router.push(`/dashboard/${file.id}`))
 
     return (
         <Dropzone
@@ -84,7 +84,7 @@ const UploadDropzone = ({ isSubscribed }: { isSubscribed: boolean }) => {
     )
 }
 
-const UploadButton = ({ isSubscribed }: { isSubscribed: boolean }) => {
+const UploadButton = () => {
     const [isOpen, setIsOpen] = useState<boolean>(false)
 
     return (
@@ -99,7 +99,7 @@ const UploadButton = ({ isSubscribed }: { isSubscribed: boolean }) => {
                 <Button>Upload file</Button>
             </DialogTrigger>
             <DialogContent>
-                <UploadDropzone isSubscribed={isSubscribed} />
+                <UploadDropzone />
             </DialogContent>
         </Dialog>
     )

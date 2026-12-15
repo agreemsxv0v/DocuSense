@@ -39,7 +39,7 @@ const Page = async () => {
             'The maximum amount of pages per PDF-file.',
         },
         {
-          text: '4MB file size limit',
+          text: '5MB file size limit',
           footnote:
             'The maximum file size of a single PDF file.',
         },

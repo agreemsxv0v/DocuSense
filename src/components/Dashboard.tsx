@@ -19,15 +19,11 @@ import {
 import Skeleton from 'react-loading-skeleton'
 import Link from "next/link"
 import { format } from 'date-fns'
-import { getUserSubscriptionPlan } from "@/lib/stripe"
+import { fileState } from '@/lib/file-state'
 import Search from "./Search"
 import { useSearchParams } from 'next/navigation'
 
-interface Pageprops {
-    subscriptionPlan: Awaited<ReturnType<typeof getUserSubscriptionPlan>>
-}
-
-const Dashboard = ({ subscriptionPlan }: Pageprops) => {
+const Dashboard = () => {
 
     const searchParams = useSearchParams();
     const query = searchParams.get('search') ?? '';
@@ -55,7 +51,7 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
                     My Files
                 </h1>
                 <Search search={query} />
-                <UploadButton isSubscribed={subscriptionPlan.isSubscribed} />
+                <UploadButton />
             </div>
 
             <SelectionBar selected={selected} onClear={() => setSelected([])} />
@@ -87,11 +83,12 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
                                                 </h3>
                                             </div>
                                             {file.uploadStatus === 'FAILED' ? (
+                                                // wraps, so the whole reason can be read without the tooltip
                                                 <p
                                                     title={file.failureReason ?? undefined}
-                                                    className='flex items-center gap-1 text-xs leading-4 text-red-600 dark:text-red-400'>
-                                                    <AlertCircle className='h-3.5 w-3.5 shrink-0' />
-                                                    <span className='truncate'>
+                                                    className='flex items-start gap-1 whitespace-normal break-words text-xs leading-4 text-red-600 dark:text-red-400'>
+                                                    <AlertCircle className='mt-px h-3.5 w-3.5 shrink-0' />
+                                                    <span className='min-w-0'>
                                                         <span className='font-semibold'>Failed.</span>{' '}
                                                         {file.failureReason ?? 'Upload it again to see why.'}
                                                     </span>
@@ -100,6 +97,12 @@ const Dashboard = ({ subscriptionPlan }: Pageprops) => {
                                                 <p className='flex items-center gap-1 text-xs leading-4 text-blue-600 dark:text-blue-400'>
                                                     <Loader2 className='h-3.5 w-3.5 shrink-0 animate-spin' />
                                                     Processing...
+                                                </p>
+                                            ) : fileState(file) === 'partial' ? (
+                                                // wraps, as the name above is cut short, and the status must be readable in full
+                                                <p className='flex items-start gap-1 whitespace-normal text-xs leading-4 text-amber-700 dark:text-amber-400'>
+                                                    <AlertCircle className='mt-px h-3.5 w-3.5 shrink-0' />
+                                                    <span>Partly prepared. The first question may be slow.</span>
                                                 </p>
                                             ) : null}
                                         </div>

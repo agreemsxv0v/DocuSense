@@ -205,16 +205,22 @@ const findPassages = async (
   vector: number[],
   topK: number,
   onStep: OnStep,
-  isUrgent: boolean
+  isUrgent: boolean,
+  onIndexed?: (fileId: string) => unknown
 ) => {
   onStep('searching')
   if (await isFullyIndexed(file.id, documents)) {
+    // a file that was shown as partly indexed is known to be complete now
+    await onIndexed?.(file.id)
     const passages = await search(file.id, vector, topK)
     if (passages.length) return passages
   }
 
   onStep('preparing')
+  // only the pieces that are not saved yet are embedded; a failure here throws, so a
+  // partly indexed file is never searched and never reported as complete
   const { texts, vectors } = await indexDocuments(file.id, documents, isUrgent)
+  await onIndexed?.(file.id)
 
   // Pinecone needs a few seconds before new vectors are searchable,
   // so rank this first answer's passages here instead of waiting
@@ -237,7 +243,9 @@ export const getContext = async (
   onStep: OnStep,
   /** earlier messages, which say what a follow-up question is about */
   history: Turn[] = [],
-  onLater?: Later
+  onLater?: Later,
+  /** called when a file's index is known to be complete */
+  onIndexed?: (fileId: string) => unknown
 ) => {
   onStep('opening')
   const loaded = await Promise.all(
@@ -265,7 +273,7 @@ export const getContext = async (
     const sections: string[] = []
     const found: FoundPassage[] = []
     for (const { file, documents } of loaded) {
-      const byMeaning = await findPassages(file, documents, vector!, topK, onStep, isUrgent)
+      const byMeaning = await findPassages(file, documents, vector!, topK, onStep, isUrgent, onIndexed)
       // and by the words themselves, which finds codes and names meaning misses
       const matches = combine(
         searchWords(query, wholeText(documents)),
