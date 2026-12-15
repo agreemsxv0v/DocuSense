@@ -98,11 +98,10 @@ const Dashboard = () => {
                                                     Processing...
                                                 </p>
                                             ) : fileState(file) === 'partial' ? (
-                                                <p
-                                                    title='Still being prepared for search. The first question may take a few extra minutes.'
-                                                    className='flex items-center gap-1 text-xs leading-4 text-amber-700 dark:text-amber-400'>
-                                                    <AlertCircle className='h-3.5 w-3.5 shrink-0' />
-                                                    <span className='truncate'>Partly prepared. First question may be slow.</span>
+                                                // wraps, as the name above is cut short, and the status must be readable in full
+                                                <p className='flex items-start gap-1 whitespace-normal text-xs leading-4 text-amber-700 dark:text-amber-400'>
+                                                    <AlertCircle className='mt-px h-3.5 w-3.5 shrink-0' />
+                                                    <span>Partly prepared. The first question may be slow.</span>
                                                 </p>
                                             ) : null}
                                         </div>
