@@ -183,6 +183,18 @@ const Home = async () => {
             </div>
           </div>
         </div>
+
+        <footer className='mx-auto mt-16 flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-2 px-6 pb-10 text-sm text-zinc-500 lg:px-8'>
+          <Link href='/about' className='hover:text-foreground'>
+            Behind DocuSense
+          </Link>
+          <Link href='/support' className='hover:text-foreground'>
+            Support
+          </Link>
+          <a href='https://github.com/agreemsxv0v/DocuSense' target='_blank' rel='noopener noreferrer' className='hover:text-foreground'>
+            GitHub
+          </a>
+        </footer>
       </div>
     </>
   )
