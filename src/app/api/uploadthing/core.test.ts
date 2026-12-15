@@ -43,7 +43,7 @@ vi.mock('@/lib/ocr', async () => {
 })
 vi.mock('@/lib/cleanup', () => ({ deleteChunks: m.deleteChunks }))
 
-import { middleware, onUploadComplete, proMiddleware } from './core'
+import { FREE_MAX_MB, freeMiddleware, middleware, onUploadComplete, proMiddleware } from './core'
 
 const pdf = { files: [{ name: 'report.pdf' }] }
 
@@ -222,5 +222,35 @@ describe('onUploadComplete', () => {
       expect(m.transcribePdf).not.toHaveBeenCalled()
       expect(statuses()).toEqual(['status:SUCCESS'])
     })
+  })
+})
+
+describe('the Free plan size limit', () => {
+  const MB = 1024 * 1024
+  const file = (size: number) => ({ files: [{ name: 'report.pdf', size }] })
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    m.getUser.mockResolvedValue({ id: 'u1' })
+    m.getUserSubscriptionPlan.mockResolvedValue({ isSubscribed: false })
+  })
+
+  it('is 5 MB', () => {
+    expect(FREE_MAX_MB).toBe(5)
+  })
+
+  it('lets a file of exactly 5 MB and smaller ones in', async () => {
+    await expect(freeMiddleware(file(5 * MB))).resolves.toMatchObject({ userId: 'u1' })
+    await expect(freeMiddleware(file(4.5 * MB))).resolves.toMatchObject({ userId: 'u1' })
+  })
+
+  it('refuses a file over 5 MB, even by one byte', async () => {
+    await expect(freeMiddleware(file(5 * MB + 1))).rejects.toThrow(/over 5 MB/)
+    await expect(freeMiddleware(file(7 * MB))).rejects.toThrow(/over 5 MB/)
+  })
+
+  it('refuses before any sign-in lookup, and one large file among several', async () => {
+    await expect(freeMiddleware({ files: [{ name: 'a.pdf', size: MB }, { name: 'b.pdf', size: 6 * MB }] })).rejects.toThrow(/5 MB/)
+    expect(m.getUser).not.toHaveBeenCalled()
   })
 })

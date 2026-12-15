@@ -17,7 +17,7 @@ export const useFileUpload = (isSubscribed: boolean, onUploaded: (file: { id: st
     const [isSaved, setIsSaved] = useState(false)
 
     const { toast } = useToast()
-    const maxSizeMB = isSubscribed ? 16 : 4
+    const maxSizeMB = isSubscribed ? 16 : 5
 
     const showError = (title: string, description: string) =>
         toast({ title, description, variant: 'destructive' })

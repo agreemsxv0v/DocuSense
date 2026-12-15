@@ -24,7 +24,7 @@ import {
 
 const f = createUploadthing()
 
-export const middleware = async ({ files }: { files: readonly { name: string }[] }) => {
+export const middleware = async ({ files }: { files: readonly { name: string; size?: number }[] }) => {
   if (files.some((file) => !getExtension(file.name))) {
     throw new UploadThingError('Only PDF, DOCX, TXT, CSV and XLSX files are supported.')
   }
@@ -33,6 +33,16 @@ export const middleware = async ({ files }: { files: readonly { name: string }[]
   if (!user || !user.id) throw new UploadThingError('Please sign in again to upload.')
   const subscriptionPlan = await getUserSubscriptionPlan()
   return { subscriptionPlan, userId: user.id}
+}
+
+// UploadThing only accepts sizes like 4MB or 8MB, so the route allows 8MB and the exact limit is checked here
+export const FREE_MAX_MB = 5
+
+export const freeMiddleware = async (options: Parameters<typeof middleware>[0]) => {
+  if (options.files.some((file) => (file.size ?? 0) > FREE_MAX_MB * 1024 * 1024)) {
+    throw new UploadThingError(`This file is over ${FREE_MAX_MB} MB, the limit of the Free plan.`)
+  }
+  return middleware(options)
 }
 
 // the page picks the route, so the server has to check it
@@ -215,8 +225,8 @@ export const ourFileRouter = {
       }
     }),
 
-  freePlanUploader: f({ blob: { maxFileSize: '4MB' } }, { awaitServerData: false })
-    .middleware(middleware)
+  freePlanUploader: f({ blob: { maxFileSize: '8MB' } }, { awaitServerData: false })
+    .middleware(freeMiddleware)
     .onUploadComplete(onUploadComplete),
   
   proPlanUploader: f({ blob: { maxFileSize: '16MB' } }, { awaitServerData: false })

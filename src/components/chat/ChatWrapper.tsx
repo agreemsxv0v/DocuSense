@@ -91,7 +91,7 @@ const ChatPanel = ({
                         <p className='text-zinc-500 dark:text-zinc-400 text-sm'>
                             Your{' '}
                             <span className='font-medium'>{plan.name}</span>{' '}
-                            plan supports up to {isSubscribed ? '16' : '4'} MB and{' '}
+                            plan supports files up to {isSubscribed ? '16' : '5'} MB and{' '}
                             {plan.pagesPerPdf} pages per PDF, or{' '}
                             {plan.charsPerFile.toLocaleString('en-US')} characters
                             of text for other files.
