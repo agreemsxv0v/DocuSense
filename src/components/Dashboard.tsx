@@ -83,11 +83,12 @@ const Dashboard = () => {
                                                 </h3>
                                             </div>
                                             {file.uploadStatus === 'FAILED' ? (
+                                                // wraps, so the whole reason can be read without the tooltip
                                                 <p
                                                     title={file.failureReason ?? undefined}
-                                                    className='flex items-center gap-1 text-xs leading-4 text-red-600 dark:text-red-400'>
-                                                    <AlertCircle className='h-3.5 w-3.5 shrink-0' />
-                                                    <span className='truncate'>
+                                                    className='flex items-start gap-1 whitespace-normal break-words text-xs leading-4 text-red-600 dark:text-red-400'>
+                                                    <AlertCircle className='mt-px h-3.5 w-3.5 shrink-0' />
+                                                    <span className='min-w-0'>
                                                         <span className='font-semibold'>Failed.</span>{' '}
                                                         {file.failureReason ?? 'Upload it again to see why.'}
                                                     </span>
