@@ -70,13 +70,35 @@ export const loadDocuments = async (blob: Blob, fileName: string) => {
   ]
 }
 
-const toChunks = (documents: Document[]) => {
+export const toChunks = (documents: Document[]) => {
   const texts = splitByStructure(documents)
   if (!texts.length) throw new Error('No readable text found in this file')
   return texts
 }
 
-const chunkId = (fileId: string, i: number) => `${fileId}-${i}`
+export const chunkId = (fileId: string, i: number) => `${fileId}-${i}`
+
+/**
+ * Saves some pieces, named by their place in the file, unless they are saved already. Pieces keep
+ * their name whatever order they are saved in, so saving one twice only writes it again.
+ */
+export const saveBatch = async (fileId: string, places: number[], batch: string[], isUrgent = false) => {
+  const index = await getIndex()
+  const ids = places.map((place) => chunkId(fileId, place))
+  const { records } = await index.fetch({ namespace: namespaceOf(fileId), ids })
+
+  // saved by an earlier try; a piece that reads differently now is saved again
+  if (ids.every((id, j) => records[id]?.metadata?.text === batch[j])) {
+    return { vectors: ids.map((id) => records[id]!.values!), isNew: false }
+  }
+
+  const embedded = await embed(batch, 'RETRIEVAL_DOCUMENT', isUrgent)
+  await index.upsert({
+    namespace: namespaceOf(fileId),
+    records: batch.map((text, j) => ({ id: ids[j]!, values: embedded[j]!, metadata: { text } })),
+  })
+  return { vectors: embedded, isNew: true }
+}
 
 /**
  * Embeds a file in small batches and saves each one at once, so after a
@@ -91,32 +113,15 @@ export const indexDocuments = async (
   limit = Infinity
 ) => {
   const texts = toChunks(documents)
-  const index = await getIndex()
   const vectors: number[][] = []
   const stop = Math.min(texts.length, limit)
 
   for (let i = 0; i < stop; i += EMBEDDING_BATCH) {
     const batch = texts.slice(i, Math.min(i + EMBEDDING_BATCH, stop))
-    const ids = batch.map((_, j) => chunkId(fileId, i + j))
-    const { records } = await index.fetch({ namespace: namespaceOf(fileId), ids })
-
-    // saved by an earlier try; a piece that reads differently now is saved again
-    if (ids.every((id, j) => records[id]?.metadata?.text === batch[j])) {
-      vectors.push(...ids.map((id) => records[id]!.values!))
-      continue
-    }
-
-    const embedded = await embed(batch, 'RETRIEVAL_DOCUMENT', isUrgent)
-    await index.upsert({
-      namespace: namespaceOf(fileId),
-      records: batch.map((text, j) => ({
-        id: ids[j]!,
-        values: embedded[j]!,
-        metadata: { text },
-      })),
-    })
-    vectors.push(...embedded)
-    await onBatch?.()
+    const places = batch.map((_, j) => i + j)
+    const saved = await saveBatch(fileId, places, batch, isUrgent)
+    vectors.push(...saved.vectors)
+    if (saved.isNew) await onBatch?.()
   }
 
   return { texts, vectors }

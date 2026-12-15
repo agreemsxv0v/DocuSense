@@ -47,6 +47,12 @@ model File {
   key      String
   // what Gemini read from the pages of a scanned PDF, pages joined with a form feed
   extractedText String? @db.Text
+  // a file too big to send whole is prepared for search piece by piece: how many pieces it has and how many
+  // are saved (null for files that are sent whole), and who may embed pieces now, and until when
+  chunksTotal     Int?
+  chunksDone      Int?
+  indexLeaseOwner String?
+  indexLeaseUntil DateTime?
   messages Message[]
   // chats that cover this file together with others
   chats    Chat[]

@@ -20,3 +20,11 @@ export const LEASE_MS = 90_000
  * is 5 minutes, and a batch may wait out a rate limit for about a minute).
  */
 export const STUCK_PREPARING_MS = 2 * 60 * 1000
+
+/**
+ * The search index shows what was just saved after a few seconds. Whoever takes over from a holder
+ * that has just stopped waits up to this long for the list of saved pieces to catch up with the count
+ * that was saved, instead of embedding them again.
+ */
+export const LISTING_WAIT_MS = 15_000
+export const LISTING_POLL_MS = 2_000
