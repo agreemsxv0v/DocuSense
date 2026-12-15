@@ -90,6 +90,7 @@ describe('onUploadComplete', () => {
     m.updateMany.mockResolvedValue({ count: 1 })
     m.indexDocuments.mockImplementation(async () => {
       m.calls.push('indexing')
+      return { texts: ['a'], vectors: [[1]] }
     })
   })
 
@@ -131,14 +132,14 @@ describe('onUploadComplete', () => {
     expect(m.deleteChunks).toHaveBeenCalledWith('f1')
   })
 
-  it('keeps a very large file processing until it is indexed', async () => {
+  it('keeps a very large file processing while its first slice is indexed', async () => {
     m.loadDocuments.mockResolvedValue(text(480_000))
     m.indexingPlan.mockReturnValue('required')
     await run()
 
     expect(m.calls).toEqual(['status:INDEXING', 'indexing', 'status:SUCCESS'])
-    // each batch reports progress
-    expect(m.indexDocuments).toHaveBeenCalledWith('f1', expect.anything(), false, expect.any(Function))
+    // each batch reports progress, and only the first 60 pieces are done now
+    expect(m.indexDocuments).toHaveBeenCalledWith('f1', expect.anything(), false, expect.any(Function), 60)
   })
 
   it('fails a text file over the character limit without indexing it', async () => {
@@ -403,9 +404,19 @@ describe('what a file is shown as once it is read', () => {
 
   it('is ready, with no step left over, when a large file was fully indexed', async () => {
     m.indexingPlan.mockReturnValue('required')
-    m.indexDocuments.mockResolvedValue(undefined)
+    // every piece was embedded
+    m.indexDocuments.mockResolvedValue({ texts: ['a', 'b', 'c'], vectors: [[1], [1], [1]] })
     await run()
     expect(successUpdate()).toEqual({ uploadStatus: 'SUCCESS', processingStage: null })
+  })
+
+  it('makes a large file usable after only a first slice, and shows it as partly prepared', async () => {
+    m.indexingPlan.mockReturnValue('required')
+    m.indexDocuments.mockResolvedValue({ texts: Array(480).fill('t'), vectors: Array(60).fill([1]) })
+    await run()
+    // 60 pieces, not all 480, which is about a minute of embedding instead of eight
+    expect(m.indexDocuments).toHaveBeenCalledWith('f1', expect.anything(), false, expect.any(Function), 60)
+    expect(successUpdate()).toEqual({ uploadStatus: 'SUCCESS', processingStage: 'PARTIAL' })
   })
 
   it('is only partly indexed when indexing of a large file stopped (quota, or an error)', async () => {

@@ -86,14 +86,17 @@ export const indexDocuments = async (
   fileId: string,
   documents: Document[],
   isUrgent = false,
-  onBatch?: () => Promise<unknown>
+  onBatch?: () => Promise<unknown>,
+  /** only the first pieces, which makes a large file usable sooner */
+  limit = Infinity
 ) => {
   const texts = toChunks(documents)
   const index = await getIndex()
   const vectors: number[][] = []
+  const stop = Math.min(texts.length, limit)
 
-  for (let i = 0; i < texts.length; i += EMBEDDING_BATCH) {
-    const batch = texts.slice(i, i + EMBEDDING_BATCH)
+  for (let i = 0; i < stop; i += EMBEDDING_BATCH) {
+    const batch = texts.slice(i, Math.min(i + EMBEDDING_BATCH, stop))
     const ids = batch.map((_, j) => chunkId(fileId, i + j))
     const { records } = await index.fetch({ namespace: namespaceOf(fileId), ids })
 
