@@ -1,4 +1,5 @@
 import { PLANS } from '@/config/stripe'
+import { SUBSCRIPTIONS_ENABLED } from '@/config/features'
 import { db } from '@/db'
 import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server'
 import Stripe from 'stripe'
@@ -9,6 +10,16 @@ export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY ?? '', {
 })
 
 export async function getUserSubscriptionPlan() {
+    // TEMPORARILY DISABLED: Subscription functionality retained for future use. Everyone has the Free plan.
+    if (!SUBSCRIPTIONS_ENABLED) {
+      return {
+        ...PLANS[0],
+        isSubscribed: false,
+        isCanceled: false,
+        stripeCurrentPeriodEnd: null,
+      }
+    }
+
     const { getUser } = getKindeServerSession()
     const user = await getUser()
     

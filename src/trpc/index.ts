@@ -11,6 +11,7 @@ import {
   stripe,
 } from '@/lib/stripe'
 import { PLANS } from '@/config/stripe'
+import { SUBSCRIPTIONS_ENABLED } from '@/config/features'
 import { absoluteUrl } from "@/lib/utils";
 import { deleteStoredCopies } from "@/lib/cleanup";
 import { failStuckFiles } from "@/lib/stuck-files";
@@ -172,6 +173,9 @@ export const appRouter = router({
     }),
 
   createStripeSession: privateProcedure.mutation(async ({ ctx }) => {
+      // TEMPORARILY DISABLED: Subscription functionality retained for future use.
+      if (!SUBSCRIPTIONS_ENABLED) throw new TRPCError({ code: 'FORBIDDEN', message: 'Subscriptions are turned off.' })
+
       const { userId } = ctx
 
       const billingUrl = absoluteUrl('/dashboard/billing')

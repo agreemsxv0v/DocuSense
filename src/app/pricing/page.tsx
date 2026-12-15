@@ -17,8 +17,13 @@ import {
   Minus,
 } from 'lucide-react'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { SUBSCRIPTIONS_ENABLED } from '@/config/features'
 
 const Page = async () => {
+  // TEMPORARILY DISABLED: Subscription functionality retained for future use.
+  if (!SUBSCRIPTIONS_ENABLED) redirect('/support')
+
   const { getUser } = getKindeServerSession()
   const user = await getUser()
 

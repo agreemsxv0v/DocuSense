@@ -27,7 +27,7 @@ Create an account with each of these services. Their free tiers are enough to ru
 | [Google AI Studio](https://aistudio.google.com) | Gemini, which writes the answers |
 | [Pinecone](https://pinecone.io) | Searching inside large documents |
 
-Stripe (payments) is optional and not needed. See [Payments](#payments).
+DocuSense is free to use. Optional donations are made by UPI and are not needed to run the app. See [Donations](#donations).
 
 ## Setup
 
@@ -147,8 +147,10 @@ If a step fails, read the terminal running `npm run dev` and see [Troubleshootin
 | `PINECONE_API_KEY` | Yes | From Pinecone |
 | `GEMINI_CHAT_MODEL` | No | Defaults to `gemini-flash-lite-latest` |
 | `GEMINI_EMBEDDING_MODEL` | No | Defaults to `gemini-embedding-001` |
-| `STRIPE_SECRET_KEY` | No | Payments only |
-| `STRIPE_WEBHOOK_SECRET` | No | Payments only |
+| `NEXT_PUBLIC_UPI_ID` | No | Your UPI ID for donations, like `name@bank`. Without it the Donate button is switched off and says so |
+| `NEXT_PUBLIC_UPI_NAME` | No | The name shown in the UPI app. Default `DocuSense` |
+| `STRIPE_SECRET_KEY` | No | Subscriptions only, which are switched off |
+| `STRIPE_WEBHOOK_SECRET` | No | Subscriptions only, which are switched off |
 
 Restart `npm run dev` after changing `.env`.
 
@@ -192,9 +194,20 @@ Ask in the chat for a file, for example "summarize this as a PDF" or "give me th
 
 The Gemini free tier has per-minute limits. If you reach one, wait a minute and ask again.
 
-## Payments
+## Donations
 
-The pricing page includes a Pro plan, but payments have not been set up or tested in this version, so the upgrade button will not work. Everything else works without Stripe. To enable it you would need your own Stripe account, your own price ID in `src/config/stripe.ts`, both `STRIPE_` values and a webhook pointing to `/api/webhooks/stripe`.
+DocuSense is free and nothing is locked behind a payment. The `/support` page offers optional donations of ₹49, ₹99 or ₹199 by UPI.
+
+Set `NEXT_PUBLIC_UPI_ID` to your UPI ID (and `NEXT_PUBLIC_UPI_NAME` to the name people should see). These values are read when the app is built, so redeploy after changing them. They are public: the UPI ID appears on the page, so use one you are happy to share. Without a valid UPI ID the button is switched off and the page says donations are not set up.
+
+- **On a phone or tablet,** "Support DocuSense" opens the person's UPI app with your ID, the amount, a note and the name filled in (a `upi://pay` link).
+- **On a computer,** it shows a QR code with the same details, made in the browser, to scan with a UPI app.
+
+**Limit:** UPI payments are not verified. DocuSense never learns whether a payment was made, so it keeps no record of donations, marks nothing as paid and shows no receipt. The thank-you message says "if you have completed your payment". Check your bank or UPI app for what arrived.
+
+### Subscriptions (switched off)
+
+The Pro plan code is kept, switched off by `SUBSCRIPTIONS_ENABLED = false` in `src/config/features.ts`. While it is off, everyone has the Free plan, the upgrade checkout refuses to start, `/api/webhooks/stripe` answers 410, and `/pricing` and `/dashboard/billing` go to `/support`. Set the flag to `true` to bring it back (it also needs a price ID in `src/config/stripe.ts`, `STRIPE_WEBHOOK_SECRET` and the webhook). Donations are by UPI and do not depend on it.
 
 ## Troubleshooting
 

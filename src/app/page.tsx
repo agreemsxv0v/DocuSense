@@ -130,14 +130,13 @@ const Home = async () => {
                 Sign up for an account
               </span>
               <span className='mt-2 text-zinc-700 dark:text-zinc-300'>
-                Either starting out with a free plan or
-                choose our{' '}
+                It is free to use, and you can{' '}
                 <Link
-                  href='/pricing'
+                  href='/support'
                   className='text-blue-700 underline underline-offset-2'>
-                  pro plan
-                </Link>
-                .
+                  support it
+                </Link>{' '}
+                if you like.
               </span>
             </div>
           </li>

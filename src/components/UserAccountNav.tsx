@@ -10,7 +10,7 @@ import { Button } from './ui/button'
 import UserAvatar from './UserAvatar'
 import ChangePhotoItem from './ChangePhotoItem'
 import Link from 'next/link'
-import { Gem } from 'lucide-react'
+import { Heart } from 'lucide-react'
 
 interface UserAccountNavProps {
     email: string | undefined
@@ -64,9 +64,9 @@ const UserAccountNav = async ({
                             Manage Subscription
                         </Link>
                     ) : (
-                        <Link href='/pricing'>
-                            Upgrade{' '}
-                            <Gem className='text-blue-600 h-4 w-4 ml-1.5' />
+                        <Link href='/support'>
+                            Support DocuSense{' '}
+                            <Heart className='text-red-500 h-4 w-4 ml-1.5' />
                         </Link>
                     )}
                 </DropdownMenuItem>

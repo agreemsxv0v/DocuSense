@@ -69,11 +69,11 @@ const MobileNav = () => {
                         <li>
                             <Link
                                 onClick={() =>
-                                    closeOnCurrent('/pricing')
+                                    closeOnCurrent('/support')
                                 }
                                 className='flex items-center w-full font-semibold'
-                                href='/pricing'>
-                                Pricing
+                                href='/support'>
+                                Support
                             </Link>
                         </li>
                     </ul>
