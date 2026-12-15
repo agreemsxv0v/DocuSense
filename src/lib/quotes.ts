@@ -92,6 +92,40 @@ export const findQuote = (segments: Segment[], quote: string) => {
   return glued.join('').length >= MIN_GLUED_LENGTH ? search(glued, unspaced) : null
 }
 
+// "is not in the document", "is not mentioned in the file", "the document contains nothing about", "has no information"
+const NOT_FOUND: RegExp[] = [
+  /^\W*not (?:in|found in|mentioned in|stated in|given in)\b[^.]{0,20}\b(?:document|file|pdf|text|content)\b/i,
+  /\b(?:is|are|was|were|be|isn't|aren't)\b[^.]{0,30}\bnot\b[^.]{0,40}\b(?:in|found in|mentioned in|stated in|given in|present in|covered in|part of)\b[^.]{0,20}\b(?:document|file|pdf|text|content|parts)\b/i,
+  /\b(?:isn't|aren't|wasn't|weren't)\b[^.]{0,40}\b(?:in|found in|mentioned in|stated in|given in|present in|covered in)\b[^.]{0,20}\b(?:document|file|pdf|text|content|parts)\b/i,
+  /\b(?:document|file|pdf|text|content)\b[^.]{0,40}\b(?:contains?|has|have|says?|mentions?|includes?|states?|gives?|provides?)\s+(?:nothing|no\b)/i,
+  /\b(?:document|file|pdf|text|content)\b[^.]{0,40}\b(?:does not|doesn't|do not|did not|didn't|never)\s+(?:contain|mention|say|include|state|give|provide|specify|list|cover|have)\b/i,
+  /\bno (?:mention|information|reference|details?) (?:of|about|on|regarding)\b/i,
+  /\bnothing (?:about|on|regarding)\b/i,
+]
+
+/**
+ * True when an answer is the statement that something is not in the document. Only its first sentence
+ * counts, so an answer that gives facts and then notes a missing detail is not one.
+ */
+export const saysNotInDocument = (answer: string) => {
+  const text = answer
+    .replace(/\[\[SOURCE:[^\]]*\]\]/gi, '')
+    .replace(MODEL_TAG, '')
+    .replace(CHECKED_TAG, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  // a guess at a typo comes first: "Assuming you meant X, the document has nothing about it."
+  const first = (text.replace(/^assuming you meant[^.,]*[.,]\s*/i, '').split(/(?<=[.!?])\s+/)[0] ?? '')
+  return NOT_FOUND.some((pattern) => pattern.test(first))
+}
+
+/**
+ * Takes the quotes out of an answer that says something is not in the document. A quote that exists in
+ * the document proves nothing about what is not there, and it would be shown as found.
+ */
+export const withoutQuotesIfNotFound = (answer: string) =>
+  saysNotInDocument(answer) ? answer.replace(CHECKED_TAG, '').replace(MODEL_TAG, '').replace(UNFINISHED_TAG, '').trimEnd() : answer
+
 /** Marks every quote in an answer as found or not found in the text the model was given. */
 export const verifyQuotes = (answer: string, context: string) => {
   const segments = toSegments(context)

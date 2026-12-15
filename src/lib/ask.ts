@@ -6,12 +6,12 @@ import { GeminiError, streamChat, TIMEOUT_STATUS } from './gemini'
 import { getContext, type Later } from './indexing'
 import { BACKUP_MODEL, MODELS, type AnsweringModel, type ModelChoice } from './models'
 import { SYSTEM_PROMPT } from './prompt'
-import { needsCalculation, typoNote } from './question'
+import { isReformatRequest, needsCalculation, typoNote } from './question'
 import { withFound, withModel, withPartial } from './retrieval'
 import { closeOpenBlock, summarizeExports, verifyExports } from './export'
 import { getExtension, readSheets } from './documents'
 import { fillRows, hasRowsRequest, ROWS_INSTRUCTION } from './table-rows'
-import { splitQuotes, verifyQuotes } from './quotes'
+import { splitQuotes, verifyQuotes, withoutQuotesIfNotFound } from './quotes'
 import { removeCitations } from './citations'
 import type { ChatStep } from '@/types/chat'
 
@@ -64,6 +64,10 @@ const contentLabel = (context: { isComplete: boolean; partial: Partial[] }) => {
   }
   return context.isComplete ? 'FULL CONTENT' : 'ONLY SOME PARTS'
 }
+
+// said after the message, so it is read with it
+const REFORMAT_INSTRUCTION =
+  '\n(This message only asks for another presentation of your previous answer, or for more of it. It is not a question about the document and none of its words is to be looked up. Keep every question, answer, fact and page reference of your previous answer exactly as it was, in the same order, and change only the layout asked for. If it adds something that was not there, such as the answers to questions you listed, add that from the document and leave what was written as it was.)'
 
 const isSpreadsheet = (file: StoredFile) => /\.(csv|xlsx)$/i.test(file.name)
 
@@ -127,8 +131,11 @@ export const askAboutFiles = async ({
     })
   }
 
+  // a request for another layout of the last answer says nothing about the document
+  const isReformat = isReformatRequest(message, history)
   // only when everything was read can a word be said to be missing from the document
-  const note = context.isComplete ? typoNote(message, context.text) : ''
+  const note = context.isComplete && !isReformat ? typoNote(message, context.text) : ''
+  const reformatNote = isReformat ? REFORMAT_INSTRUCTION : ''
 
   const hasSpreadsheet = files.some(isSpreadsheet)
   // spreadsheets and calculations are worked out by running code
@@ -149,12 +156,12 @@ export const askAboutFiles = async ({
       })),
       {
         role: 'user',
-        text: `TODAY IS ${today()}.\n\n${contentLabel(context)} OF ${files.map((f) => `"${f.name}"`).join(', ')}:\n\n${context.text}\n\nQUESTION: ${message}${note}${rowsNote}`,
+        text: `TODAY IS ${today()}.\n\n${contentLabel(context)} OF ${files.map((f) => `"${f.name}"`).join(', ')}:\n\n${context.text}\n\nQUESTION: ${message}${note}${rowsNote}${reformatNote}`,
       },
     ],
     onComplete: async (answer, isCutOff) => {
       let checked = verifyExports(
-        verifyQuotes(removeCitations(isCutOff ? closeOpenBlock(answer) : answer), context.text),
+        verifyQuotes(withoutQuotesIfNotFound(removeCitations(isCutOff ? closeOpenBlock(answer) : answer)), context.text),
         context.text,
         message
       )
