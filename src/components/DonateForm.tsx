@@ -42,6 +42,43 @@ const DonateForm = () => {
     if (onPhone) window.location.href = upiLink(payee, amount)
   }
 
+  // once an amount is chosen and confirmed, only that amount and the way to pay are shown
+  if (payee && clicked) {
+    return (
+      <div role='status' className='mt-6 text-center'>
+        <p className='text-sm text-zinc-600 dark:text-zinc-400'>
+          {onPhone ? 'Paying' : 'Scan with a UPI app on your phone to pay'}{' '}
+          <span className='text-2xl font-semibold text-foreground'>₹{amount}</span>
+          {onPhone ? '' : ` to ${payee.name}`}
+        </p>
+
+        {!onPhone ? (
+          <>
+            {qr ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a data address made in the browser
+              <img src={qr} alt={`UPI QR code for ₹${amount}`} width={240} height={240} className='mx-auto my-4 rounded bg-white p-1' />
+            ) : (
+              <div className='mx-auto my-4 h-60 w-60 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800' />
+            )}
+            <p className='text-xs text-zinc-500'>
+              Or pay to <span className='font-mono'>{payee.id}</span>
+            </p>
+          </>
+        ) : (
+          <Button className='mt-4 w-full' size='lg' onClick={() => (window.location.href = upiLink(payee, amount))}>
+            Open UPI app again
+          </Button>
+        )}
+
+        <p className='mt-4 text-sm'>{THANK_YOU}</p>
+        <Button variant='ghost' size='sm' className='mt-3' onClick={() => setClicked(false)}>
+          Change amount
+        </Button>
+        <p className='mt-3 text-xs text-zinc-500'>{NOT_CONFIRMED}</p>
+      </div>
+    )
+  }
+
   return (
     <div className='mt-6'>
       <div role='radiogroup' aria-label='Donation amount' className='grid grid-cols-3 gap-3'>
@@ -74,28 +111,6 @@ const DonateForm = () => {
         <p role='status' className='mt-3 text-sm text-zinc-500'>
           Donations are not set up yet.
         </p>
-      ) : null}
-
-      {payee && clicked ? (
-        <div role='status' className='mt-5 rounded-lg border p-4 text-center'>
-          {!onPhone ? (
-            <>
-              <p className='text-sm text-zinc-600 dark:text-zinc-400'>
-                Scan with a UPI app on your phone to pay <span className='font-semibold'>₹{amount}</span> to {payee.name}.
-              </p>
-              {qr ? (
-                // eslint-disable-next-line @next/next/no-img-element -- a data address made in the browser
-                <img src={qr} alt={`UPI QR code for ₹${amount}`} width={240} height={240} className='mx-auto my-3 rounded bg-white p-1' />
-              ) : (
-                <div className='mx-auto my-3 h-60 w-60 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800' />
-              )}
-              <p className='text-xs text-zinc-500'>
-                Or pay to <span className='font-mono'>{payee.id}</span>
-              </p>
-            </>
-          ) : null}
-          <p className='mt-3 text-sm'>{THANK_YOU}</p>
-        </div>
       ) : null}
 
       <p className='mt-3 text-xs text-zinc-500'>{NOT_CONFIRMED}</p>
