@@ -157,3 +157,30 @@ export const combine = (
 
   return { passages, found }
 }
+
+// the same words, whatever their order or small words around them
+const sameWords = (a: string, b: string) => searchWords(a).sort().join(' ') === searchWords(b).sort().join(' ')
+
+/**
+ * `combine` for the question that was searched with, and, when the file is only partly prepared and that
+ * found nothing, once more for the question as it was asked. A rewrite of a follow-up can lose the very name
+ * being asked about, and then nothing would be found though the words are in the file. Nothing is repeated
+ * when something was found, or when the original asks for the same words.
+ */
+export const combineWithFallback = (
+  question: string,
+  original: string,
+  texts: string[],
+  byMeaning: string[],
+  fileName?: string,
+  /** given only for a file that is not completely prepared */
+  options?: { keywordLimit: number; extra: number }
+) => {
+  const primary = combine(question, texts, byMeaning, fileName, options)
+  const primaryHits = primary.found.length
+  if (!options || primaryHits || sameWords(question, original)) {
+    return { ...primary, primaryHits, fallback: { ran: false, hits: 0 } }
+  }
+  const again = combine(original, texts, byMeaning, fileName, options)
+  return { ...again, primaryHits, fallback: { ran: true, hits: again.found.length } }
+}

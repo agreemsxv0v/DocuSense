@@ -5,7 +5,7 @@ import { Document } from 'langchain/document'
 import { docxHeadings, extractText, getExtension } from './documents'
 import { searchQuestion, type Turn } from './follow-up'
 import { embed, EMBEDDING_BATCH } from './gemini'
-import { combine, KEYWORD_EXTRA } from './hybrid'
+import { combineWithFallback, KEYWORD_EXTRA } from './hybrid'
 import { documentsFromExtractedText } from './ocr'
 import { readPdf } from './pdf-read'
 import { getIndex, namespaceOf } from './pinecone'
@@ -288,7 +288,7 @@ export const getContext = async (
       .join('\n\n'),
   })
 
-  const bestParts = async (isUrgent: boolean, query = question) => {
+  const bestParts = async (isUrgent: boolean, query = question, original = query) => {
     // a question can still be answered from the words when the embedding limit is reached, but
     // only for a file that is not fully prepared, which is searched by its words as well anyway
     let vector: number[] | undefined
@@ -308,6 +308,8 @@ export const getContext = async (
     const sections: string[] = []
     const found: FoundPassage[] = []
     const partial: PartialSearch[] = []
+    // counts only, for one line in the log about each file searched this way
+    const searches: Record<string, unknown>[] = []
     for (const { file, documents } of loaded) {
       let byMeaning: string[]
       let incomplete: PartialSearch | null = null
@@ -321,8 +323,10 @@ export const getContext = async (
       if (incomplete) partial.push(incomplete)
 
       // and by the words themselves, which finds codes and names meaning misses
-      const matches = combine(
-        searchWords(query, wholeText(documents)),
+      const whole = wholeText(documents)
+      const matches = combineWithFallback(
+        searchWords(query, whole),
+        searchWords(original, whole),
         toChunks(documents),
         byMeaning,
         files.length > 1 ? file.name : undefined,
@@ -330,8 +334,21 @@ export const getContext = async (
           ? { keywordLimit: PARTIAL_PASSAGES, extra: Math.max(KEYWORD_EXTRA, PARTIAL_PASSAGES - byMeaning.length) }
           : undefined
       )
+      if (!fitsInOneRequest(documents)) {
+        searches.push({
+          done: incomplete?.done ?? null,
+          total: incomplete?.total ?? null,
+          rewrittenHits: matches.primaryHits,
+          fallbackRan: matches.fallback.ran,
+          fallbackHits: matches.fallback.hits,
+        })
+      }
       found.push(...matches.found)
       sections.push(heading(file) + matches.passages.join('\n\n---\n\n'))
+    }
+    // no words of the file or of the question, only how the search went
+    if (searches.length) {
+      console.info(JSON.stringify({ event: 'large-file-search', files: searches, notReady: partial.length > 0 && !found.length }))
     }
     return { isComplete: false, parts: found.length, found, partial, text: sections.join('\n\n') }
   }
@@ -339,7 +356,7 @@ export const getContext = async (
   const allDocuments = loaded.flatMap(({ documents }) => documents)
   // too big to read whole, so even a follow-up has to be searched for
   if (!fitsInOneRequest(allDocuments)) {
-    return bestParts(false, await searchQuestion(question, history))
+    return bestParts(false, await searchQuestion(question, history), question)
   }
 
   const length = textLength(allDocuments)
