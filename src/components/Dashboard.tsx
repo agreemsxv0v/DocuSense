@@ -102,7 +102,7 @@ const Dashboard = () => {
                                                 // wraps, as the name above is cut short, and the status must be readable in full
                                                 <p className='flex items-start gap-1 whitespace-normal text-xs leading-4 text-amber-700 dark:text-amber-400'>
                                                     <AlertCircle className='mt-px h-3.5 w-3.5 shrink-0' />
-                                                    <span>Partly prepared. The first question may be slow.</span>
+                                                    <span>Still being prepared for search. You can ask now.</span>
                                                 </p>
                                             ) : null}
                                         </div>

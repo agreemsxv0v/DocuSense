@@ -16,8 +16,8 @@ describe('the state of a file', () => {
     expect(fileState({ uploadStatus: 'SUCCESS' })).toBe('ready')
   })
 
-  it('has a message that says the first question may take longer', () => {
-    expect(PARTIAL_NOTICE).toMatch(/first question may take a few extra minutes/)
-    expect(PARTIAL_NOTICE).toMatch(/ask again/)
+  it('has a message that says questions can be asked meanwhile, and that it carries on', () => {
+    expect(PARTIAL_NOTICE).toMatch(/You can ask now/)
+    expect(PARTIAL_NOTICE).toMatch(/carries on/)
   })
 })
