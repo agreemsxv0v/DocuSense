@@ -97,10 +97,28 @@ const snippet = (text: string, question: string) => {
   return plain.slice(start, end).trim()
 }
 
+// a code or model name has letters and digits, as "E-37", "HX-200" or "KY-55"
+const codes = (text: string) =>
+  (text.toLowerCase().match(WORD) ?? []).filter((word) => /\p{L}/u.test(word) && /\p{N}/u.test(word))
+
+/**
+ * Passages holding more of the codes typed in the question come first: the fault
+ * table of the HX-200 before that of another machine with the same fault code.
+ * Otherwise the order stays as it was.
+ */
+export const byCodes = (question: string, passages: string[]) => {
+  const wanted = Array.from(new Set(codes(question)))
+  const held = (passage: string) => {
+    const there = new Set(codes(passage))
+    return wanted.filter((code) => there.has(code)).length
+  }
+  return wanted.length ? [...passages].sort((a, b) => held(b) - held(a)) : passages
+}
+
 /**
  * Puts both searches together. Everything found by meaning is kept, so adding
  * the keyword search can never lose a passage; the best few found only by their
- * words are added after them.
+ * words are added after them. Then those with the question's codes move up.
  */
 export const combine = (
   question: string,
@@ -111,7 +129,7 @@ export const combine = (
 ) => {
   const byKeyword = rankByKeywords(question, texts, byMeaning.length).map((i) => texts[i]!)
   const extra = byKeyword.filter((text) => !byMeaning.includes(text)).slice(0, KEYWORD_EXTRA)
-  const passages = [...byMeaning, ...extra]
+  const passages = byCodes(question, [...byMeaning, ...extra])
 
   const found = passages.map((text): FoundPassage => {
     const meaningRank = byMeaning.indexOf(text)

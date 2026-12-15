@@ -240,3 +240,5 @@ src/config/                Plan and chat limits
 
 - `npm audit` reports vulnerabilities, including critical ones. Upgrade the affected packages (Next.js in particular) before putting the app online. Avoid `npm audit fix --force`, which can break the app.
 - The steps above are for running the app on your own computer. Deployment is not covered.
+- Tables in Word files are read one cell to a line, so a row is not kept together and its values are not tied to the column titles. Answers about such tables can be wrong or missing. The same table saved as a PDF, CSV or XLSX is read row by row.
+- An empty cell in a PDF table is not marked. The values after it in that row move one column left, so an answer can give a value under the wrong column title. Check figures from tables with gaps against the original.

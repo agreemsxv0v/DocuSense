@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { combine, KEYWORD_EXTRA, rankByKeywords } from './hybrid'
+import { byCodes, combine, KEYWORD_EXTRA, rankByKeywords } from './hybrid'
 
 const texts = [
   '[Page 1]\nThe pump reports low pressure. Replace the gasket. Work order WO73000.',
@@ -7,6 +7,36 @@ const texts = [
   '[Page 3]\nThe fan vibrates loudly. Tighten the coupling. Work order WO73026.',
   '[Page 4]\nThe relay draws too much current. Swap the fuses. Work order WO73039.',
 ]
+
+describe('codes in the question', () => {
+  const machines = ['HX-100 faults: E-37 is a jam.', 'HX-200 pressure is 6 bar.', 'HX-200 faults: E-37 is a hot motor.']
+  const question = 'What does fault E-37 mean on the HX-200?'
+
+  it('moves the passage with most of them first and drops none', () => {
+    expect(byCodes(question, machines)).toEqual([machines[2], machines[0], machines[1]])
+  })
+
+  it('does not take a code for one that only starts the same', () => {
+    expect(byCodes('load of the KY-55', ['KY-55S 1 kg', 'KY-550 2 kg', 'KY-55 3 kg'])[0]).toBe('KY-55 3 kg')
+  })
+
+  it('keeps the order when the question has no code', () => {
+    expect(byCodes('which motor is hot, after 37 days?', machines)).toEqual(machines)
+  })
+
+  it('puts one that only the words found first, when it alone has the code', () => {
+    const { passages } = combine('WO73039', texts, [texts[0]!, texts[2]!])
+
+    expect(passages).toEqual([texts[3], texts[0], texts[2]])
+  })
+
+  it('keeps what is shown with each passage in step', () => {
+    const { passages, found } = combine(question, machines, machines)
+
+    expect(passages[0]).toBe(machines[2])
+    expect(found.map((one) => one.text)).toEqual(passages)
+  })
+})
 
 describe('keyword search', () => {
   it('finds the passage with an exact code', () => {
@@ -35,7 +65,7 @@ describe('keyword search', () => {
 
 describe('combining both searches', () => {
   it('keeps everything found by meaning and adds what only the words found', () => {
-    const { passages, found } = combine('WO73039', texts, [texts[0]!, texts[2]!])
+    const { passages, found } = combine('swap fuses', texts, [texts[0]!, texts[2]!])
 
     expect(passages).toEqual([texts[0], texts[2], texts[3]])
     expect(found.map(({ page, meaning, keyword }) => [page, meaning, keyword])).toEqual([

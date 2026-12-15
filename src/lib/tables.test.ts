@@ -4,6 +4,8 @@
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { findQuotePieces } from './highlight'
+import { loadDocuments } from './indexing'
+import { makeDocx } from './make-docx'
 import { combine, rankByKeywords } from './hybrid'
 import { makePdf } from './make-pdf'
 import { readPdf } from './pdf-read'
@@ -59,6 +61,26 @@ describe('reading a table', () => {
       expect(verifyQuotes(`[[QUOTE: "${quote}"]]`, context)).toContain('[[QUOTE|ok|page 1|')
     }
     expect(findQuotePieces(['KY-55', '326 kg', '1.64 m/s', 'BL-4402'], 'KY-55 | 326 kg')).toEqual([0, 1])
+  })
+})
+
+// Not fixed. These tests hold what happens today, so that a fix is noticed.
+describe('known limits of tables', () => {
+  it('reads a Word table one cell to a line', async () => {
+    const blob = await makeDocx({ title: 'Drives', markdown: table(['KY-55']) })
+    const lines = (await loadDocuments(blob, 'drives.docx'))[0]!.pageContent.split('\n').filter(Boolean)
+
+    expect(lines).toEqual(expect.arrayContaining(['KY-55', '300 kg', '1.50 m/s', 'BL-4400']))
+    expect(lines.some((line) => line.includes('KY-55') && line.includes('300 kg'))).toBe(false)
+  })
+
+  it('does not mark an empty cell of a PDF table, so later values move left', async () => {
+    const at = (cells: string[], top: number): [string, number, number][] =>
+      cells.flatMap((cell, i) => (cell ? [[cell, 50 + i * 130, top] as [string, number, number]] : []))
+    const [page] = await placed([...at(HEADER, 100), ...at(['KY-55', '', '1.64 m/s', 'BL-4402'], 120)])
+
+    // "1.64 m/s" now stands where the maximum load would be
+    expect(page!.pageContent).toContain('KY-55 | 1.64 m/s | BL-4402')
   })
 })
 
