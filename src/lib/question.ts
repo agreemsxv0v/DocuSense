@@ -141,6 +141,27 @@ const NEEDS_CALCULATION =
 
 export const needsCalculation = (question: string) => NEEDS_CALCULATION.test(question)
 
+// Asks only for another layout of what was just said, or for the rest of it: "in this format",
+// "start from a fresh line", "give me the answers too". Such words say nothing about the document.
+// A looser reading of "format" would catch "what format is the date in?", which is about the document.
+const REFORMAT: RegExp[] = [
+  /\bin (?:a |the )?(?:this|that|same|following|proper|correct|right|better|neat|clean|different|another|above|given|your) (?:format|manner|way|style|layout|order|structure)\b/i,
+  /\bin (?:a |the )?(?:table|tabular|list|bullets?|bullet points|numbered|points|columns?)\b/i,
+  /\b(?:re-?format|re-?style|re-?arrange|re-?order|format (?:it|them|this|that|the answers?))\b/i,
+  /\b(?:fresh|new|next|separate|own) lines?\b/i,
+  /\bstart\w*\b[^.?!\n]*\b(?:line|below|heading)\b/i,
+  /\b(?:shi|sahi|theek|thik) se\b/i,
+  // "gvie me the ans tooo": the answers to what was listed, which is more of the same answer
+  /\bg(?:iv|vi)e\b[^.?!\n]*\b(?:ans|answers?)\b[^.?!\n]*\b(?:too+|also|as well|with (?:it|them))\b/i,
+]
+
+/**
+ * True when the message only asks for another presentation of the previous answer, or for the rest of
+ * it, so it is not a question about the document and the document's words are not looked up for it.
+ */
+export const isReformatRequest = (message: string, history: { isUserMessage: boolean }[] = []) =>
+  history.some((turn) => !turn.isUserMessage) && message.length <= 600 && REFORMAT.some((pattern) => pattern.test(message))
+
 /** True when the question may only make sense after what was said before it. */
 export const isFollowUp = (question: string) => !hasSubject(question) || FOLLOW_UP.test(question)
 
