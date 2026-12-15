@@ -186,7 +186,18 @@ The text limit for PDFs is there because the text has to be embedded, and the fr
 
 The size is checked twice: when the upload starts, and again on the real downloaded file, for every file type.
 
-A large file has to be indexed before it can be used. If that stops part way (the free embedding quota runs out, or the server's 5-minute limit is reached), the file can still be opened but is shown as *partly prepared*, with a note that the first question may take a few extra minutes. That question carries on from the last saved piece, and only then is the file shown as ready. A partly indexed file is never searched. This uses the existing `processingStage` field (`PARTIAL` on a successful file), so there is no database change.
+A large file (over 600,000 characters) is prepared for search in steps, and can be used before that is finished:
+
+- On upload, the first 60 pieces are embedded and the file is opened as *partly prepared*. A file whose upload was cut off is noticed after 2 minutes, not 10.
+- While it is partly prepared, a question is answered from the pieces already saved (searched by meaning) together with a search of the whole file by its words. The answer is labelled "Partial search: only N of M parts of the file were ready", and the assistant is told to answer only what the passages clearly say. If nothing in what is ready matches, no model is asked: the user is told the file is still being prepared, so there is no guess and no "it is not in the document". Partial answers are never reused from the saved answers.
+- The pieces that match the latest question are prepared first, then the rest in order. While the page is open it asks `POST /api/index/[id]` again and again, each request preparing as many pieces as fit in it, and the chat shows "N of M parts" with a progress bar. A refresh, a closed tab or a stopped server only means the next request carries on from the pieces that are saved. A background preparation after an answer does the same.
+- Only one request at a time prepares a file: a lease (`indexLeaseOwner`, `indexLeaseUntil`) is taken with a single conditional update, kept while working, and lost to whoever takes it after it expires, so two requests never embed the same pieces. Pieces have fixed ids, so one saved twice is only written again.
+
+The chunk size, overlap, embedding model, retrieval ranking and upload limits are unchanged, and a file that is complete (or small enough to be read whole) is searched exactly as before. Switching to a different embedding or chunking setting is a change that needs its own review.
+
+**Database change.** This adds four optional columns to `File` (`chunksTotal`, `chunksDone`, `indexLeaseOwner`, `indexLeaseUntil`), which are empty for every existing file. Run `npx prisma db push` against the database **before** deploying this version (the old version ignores the columns, so doing it first is safe; code that uses them without the columns would fail). The `PARTIAL` value of `processingStage` on a successful file still marks a file whose preparation is not finished.
+
+The offline partial-search test (`eval/partial.eval.ts`, no requests, it uses the saved embeddings) compares searching with part of a file prepared against all of it.
 
 A file over a limit is marked as failed, with the reason. Scanned PDFs (pages that are pictures) are read by Gemini once, on upload, which takes longer; the text is saved with the file (`File.extractedText`, so run `npx prisma db push` when updating). Scans must be under 14 MB, and answers from them mention that figures are worth checking against the original. The reading model can be changed with `GEMINI_OCR_MODEL`. Spreadsheet views show the first 500 rows of each sheet. The limits are set in `src/config/limits.ts`. The per-plan numbers in `src/config/stripe.ts` are only used by the pricing page, which is switched off along with subscriptions.
 
