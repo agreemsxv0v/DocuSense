@@ -6,6 +6,7 @@ const { updateMany, transaction } = vi.hoisted(() => ({
 }))
 vi.mock('@/db', () => ({ db: { file: { updateMany }, $transaction: transaction } }))
 
+import { STUCK_PREPARING_MS } from '@/config/large-index'
 import { failStuckFiles, STUCK_AFTER_MS } from './stuck-files'
 
 describe('failStuckFiles', () => {
@@ -24,9 +25,8 @@ describe('failStuckFiles', () => {
 
   it('measures from the last progress, not from the upload', async () => {
     const [toSuccess, toFailed] = await run()
-    const cutoff = new Date(Date.now() - STUCK_AFTER_MS)
-    expect(toSuccess.where.updatedAt).toEqual({ lt: cutoff })
-    expect(toFailed.where.updatedAt).toEqual({ lt: cutoff })
+    expect(toSuccess.where.updatedAt).toEqual({ lt: new Date(Date.now() - STUCK_PREPARING_MS) })
+    expect(toFailed.where.updatedAt).toEqual({ lt: new Date(Date.now() - STUCK_AFTER_MS) })
     expect(toSuccess.where.createdAt).toBeUndefined()
   })
 
@@ -54,5 +54,15 @@ describe('failStuckFiles', () => {
     expect(transaction).toHaveBeenCalledTimes(1)
     const [first] = updateMany.mock.calls[0] as any
     expect(first.data.uploadStatus).toBe('SUCCESS')
+  })
+})
+
+describe('how soon a file being prepared for search is given up on', () => {
+  it('is sooner than for the other steps, and well after a batch that waits out a rate limit', () => {
+    expect(STUCK_PREPARING_MS).toBe(2 * 60 * 1000)
+    expect(STUCK_PREPARING_MS).toBeLessThan(STUCK_AFTER_MS)
+    // a batch waits at most 4 tries of up to a minute for the embedding limit, saving nothing meanwhile,
+    // so a file that is still working can be shown as partly prepared too: it ends the same way
+    expect(STUCK_PREPARING_MS).toBeGreaterThan(60_000)
   })
 })

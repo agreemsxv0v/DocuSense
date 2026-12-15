@@ -301,6 +301,9 @@ export const appRouter = router({
         status: file.uploadStatus,
         stage: file.processingStage,
         reason: file.failureReason,
+        // how much of a large file is prepared for search, when that is known
+        chunksDone: file.chunksDone,
+        chunksTotal: file.chunksTotal,
       }
     }),
   

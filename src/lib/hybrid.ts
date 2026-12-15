@@ -125,10 +125,15 @@ export const combine = (
   texts: string[],
   /** passages found by meaning, best first */
   byMeaning: string[],
-  fileName?: string
+  fileName?: string,
+  /**
+   * When only some pieces are searchable by meaning, the word search has to carry more:
+   * how many passages it may look for, and how many of them may be added.
+   */
+  options?: { keywordLimit: number; extra: number }
 ) => {
-  const byKeyword = rankByKeywords(question, texts, byMeaning.length).map((i) => texts[i]!)
-  const extra = byKeyword.filter((text) => !byMeaning.includes(text)).slice(0, KEYWORD_EXTRA)
+  const byKeyword = rankByKeywords(question, texts, options?.keywordLimit ?? byMeaning.length).map((i) => texts[i]!)
+  const extra = byKeyword.filter((text) => !byMeaning.includes(text)).slice(0, options?.extra ?? KEYWORD_EXTRA)
   const passages = byCodes(question, [...byMeaning, ...extra])
 
   const found = passages.map((text): FoundPassage => {

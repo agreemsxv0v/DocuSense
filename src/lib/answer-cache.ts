@@ -74,6 +74,8 @@ export const findCachedAnswer = (
     const reply = messages.slice(0, i - 1).reverse().find((m) => m.isUserMessage)
     if (reply && COMPLAINT.test(reply.text)) return null
 
+    // made while the file was only partly prepared: the whole of it may answer differently now
+    if (parseRetrieval(answer.retrieval ?? '').partial) return null
     // a repeat of an earlier answer: go back to the one that was worked out
     if (isCachedAnswer(answer.retrieval)) continue
     if ((parseRetrieval(answer.retrieval ?? '').model ?? 'fast') !== model) continue

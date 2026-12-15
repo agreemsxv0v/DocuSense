@@ -5,6 +5,7 @@ const m = vi.hoisted(() => ({
   getUserSubscriptionPlan: vi.fn(),
   loadDocuments: vi.fn(),
   indexDocuments: vi.fn(),
+  continueIndexing: vi.fn(),
   indexingPlan: vi.fn(),
   deleteChunks: vi.fn(),
   countPdfPages: vi.fn(),
@@ -41,6 +42,7 @@ vi.mock('@/lib/ocr', async () => {
   const real = await vi.importActual<typeof import('@/lib/ocr')>('@/lib/ocr')
   return { ...real, countPdfPages: m.countPdfPages, transcribePdf: m.transcribePdf }
 })
+vi.mock('@/lib/large-index', () => ({ continueIndexing: m.continueIndexing }))
 vi.mock('@/lib/cleanup', () => ({ deleteChunks: m.deleteChunks }))
 
 import { MAX_PDF_CHARS, MAX_PDF_PAGES, MAX_TEXT_CHARS, MAX_UPLOAD_MB } from '@/config/limits'
@@ -91,6 +93,10 @@ describe('onUploadComplete', () => {
     m.indexDocuments.mockImplementation(async () => {
       m.calls.push('indexing')
     })
+    m.continueIndexing.mockImplementation(async () => {
+      m.calls.push('indexing')
+      return { done: 1, total: 1, isComplete: true, isBusy: false }
+    })
   })
 
   it('makes a short file usable and does not index it', async () => {
@@ -131,14 +137,16 @@ describe('onUploadComplete', () => {
     expect(m.deleteChunks).toHaveBeenCalledWith('f1')
   })
 
-  it('keeps a very large file processing until it is indexed', async () => {
+  it('keeps a very large file processing while its first slice is indexed', async () => {
     m.loadDocuments.mockResolvedValue(text(480_000))
     m.indexingPlan.mockReturnValue('required')
     await run()
 
     expect(m.calls).toEqual(['status:INDEXING', 'indexing', 'status:SUCCESS'])
-    // each batch reports progress
-    expect(m.indexDocuments).toHaveBeenCalledWith('f1', expect.anything(), false, expect.any(Function))
+    // each batch reports progress, and only the first 60 pieces are done now
+    expect(m.continueIndexing).toHaveBeenCalledWith(
+      expect.objectContaining({ file: { id: 'f1' }, upTo: 60, isUrgent: false, onBatch: expect.any(Function) })
+    )
   })
 
   it('fails a text file over the character limit without indexing it', async () => {
@@ -242,6 +250,7 @@ describe('the PDF limits, the same for every user', () => {
     })
     m.updateMany.mockResolvedValue({ count: 1 })
     m.indexDocuments.mockResolvedValue(undefined)
+    m.continueIndexing.mockResolvedValue({ done: 1, total: 1, isComplete: true, isBusy: false })
     m.indexingPlan.mockReturnValue('none')
   })
 
@@ -403,14 +412,24 @@ describe('what a file is shown as once it is read', () => {
 
   it('is ready, with no step left over, when a large file was fully indexed', async () => {
     m.indexingPlan.mockReturnValue('required')
-    m.indexDocuments.mockResolvedValue(undefined)
+    // every piece was embedded
+    m.continueIndexing.mockResolvedValue({ done: 3, total: 3, isComplete: true, isBusy: false })
     await run()
     expect(successUpdate()).toEqual({ uploadStatus: 'SUCCESS', processingStage: null })
   })
 
+  it('makes a large file usable after only a first slice, and shows it as partly prepared', async () => {
+    m.indexingPlan.mockReturnValue('required')
+    m.continueIndexing.mockResolvedValue({ done: 60, total: 480, isComplete: false, isBusy: false, stoppedBy: 'pieces' })
+    await run()
+    // 60 pieces, not all 480, which is about a minute of embedding instead of eight
+    expect(m.continueIndexing).toHaveBeenCalledWith(expect.objectContaining({ upTo: 60 }))
+    expect(successUpdate()).toEqual({ uploadStatus: 'SUCCESS', processingStage: 'PARTIAL' })
+  })
+
   it('is only partly indexed when indexing of a large file stopped (quota, or an error)', async () => {
     m.indexingPlan.mockReturnValue('required')
-    m.indexDocuments.mockRejectedValue(new Error('429 quota'))
+    m.continueIndexing.mockResolvedValue({ done: 20, total: 480, isComplete: false, isBusy: false, stoppedBy: 'error', error: '429 quota' })
     await run()
     expect(successUpdate()).toEqual({ uploadStatus: 'SUCCESS', processingStage: 'PARTIAL' })
   })

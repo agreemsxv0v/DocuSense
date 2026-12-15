@@ -14,4 +14,4 @@ export const fileState = (file: { uploadStatus: string; processingStage?: string
 }
 
 export const PARTIAL_NOTICE =
-  'This file is still being prepared for search. Your first question may take a few extra minutes while that finishes. If it stops, ask again and it carries on from where it left off.'
+  'This file is still being prepared for search. You can ask now: answers use the parts that are ready and say so. If it stops, open the file again and it carries on from where it left off.'

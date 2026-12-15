@@ -1,3 +1,4 @@
+import { STUCK_PREPARING_MS } from '@/config/large-index'
 import { db } from '@/db'
 import { PARTLY_INDEXED } from './file-state'
 
@@ -10,12 +11,19 @@ export const failStuckFiles = (userId: string) => {
     uploadStatus: 'PROCESSING' as const,
     updatedAt: { lt: new Date(Date.now() - STUCK_AFTER_MS) },
   }
+  // preparing a file for search saves its progress after every batch, so it is given up on sooner
+  const stuckPreparing = {
+    userId,
+    uploadStatus: 'PROCESSING' as const,
+    processingStage: 'INDEXING',
+    updatedAt: { lt: new Date(Date.now() - STUCK_PREPARING_MS) },
+  }
 
   return db.$transaction([
     // it was read fine, and chat finishes the indexing on the first question; until
     // then it is not known to be fully indexed, and is shown that way
     db.file.updateMany({
-      where: { ...stuck, processingStage: 'INDEXING' },
+      where: stuckPreparing,
       data: { uploadStatus: 'SUCCESS', processingStage: PARTLY_INDEXED },
     }),
     db.file.updateMany({

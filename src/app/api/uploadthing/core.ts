@@ -4,6 +4,7 @@ import { createUploadthing, type FileRouter } from "uploadthing/next"
 import { UploadThingError, UTApi } from "uploadthing/server"
 
 
+import { FIRST_SLICE, REQUEST_BUDGET_MS } from '@/config/large-index'
 import { formatCount, MAX_PDF_CHARS, MAX_PDF_PAGES, MAX_TEXT_CHARS, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@/config/limits'
 import { getExtension } from '@/lib/documents'
 import { PARTLY_INDEXED } from '@/lib/file-state'
@@ -21,6 +22,7 @@ import {
   indexingPlan,
   loadDocuments,
 } from '@/lib/indexing'
+import { continueIndexing } from '@/lib/large-index'
 
 const f = createUploadthing()
 
@@ -165,10 +167,26 @@ export const onUploadComplete = async ({
               data: { processingStage: 'INDEXING' },
             })
 
-          await indexDocuments(createdFile.id, docs, false, keepAlive).catch((error) => {
-            isIndexed = false
-            console.error('Indexing failed for', createdFile.name, error)
+          // only a first slice: the file can be used after about a minute instead of after all of it
+          // is embedded, and the rest follows from the page and from questions
+          // (the progress is saved with the file, which is how the page shows it and takes it up again)
+          await continueIndexing({
+            file: { id: createdFile.id },
+            documents: docs,
+            budgetMs: REQUEST_BUDGET_MS,
+            upTo: FIRST_SLICE,
+            // nobody waits for an answer here, so a rate limit is waited out
+            isUrgent: false,
+            onBatch: keepAlive,
           })
+            .then((result) => {
+              isIndexed = result.isComplete
+              if (result.error) console.error('Indexing failed for', createdFile.name, result.error)
+            })
+            .catch((error) => {
+              isIndexed = false
+              console.error('Indexing failed for', createdFile.name, error)
+            })
 
           if (await dropIfDeleted(createdFile.id)) return
         }

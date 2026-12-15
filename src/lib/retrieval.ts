@@ -34,6 +34,14 @@ const readFound = (value?: string): FoundPassage[] => {
   }
 }
 
+/** Says how much of the files was prepared for search when the answer was made, as "partial=60/434". */
+export const withPartial = (method: string, partial: { name?: string; done: number; total: number }[]) => {
+  if (!partial.length) return method
+  const done = partial.reduce((sum, p) => sum + p.done, 0)
+  const total = partial.reduce((sum, p) => sum + p.total, 0)
+  return `${method};partial=${done}/${total}`
+}
+
 export const withDuration = (method: string, ms: number) =>
   `${method};ms=${Math.max(0, Math.round(ms))}`
 
@@ -43,7 +51,11 @@ export const parseRetrieval = (value: string) => {
 
   const model = rest.find((part) => part.startsWith('model='))?.slice(6)
 
+  const partial = /^partial=(\d+)\/(\d+)$/.exec(rest.find((part) => part.startsWith('partial=')) ?? '')
+
   return {
+    // set when only some of a large file was prepared for search: not a search of all of it
+    ...(partial && { partial: { done: Number(partial[1]), total: Number(partial[2]) } }),
     // answers saved before there was a choice name no model
     ...((isModelChoice(model) || model === 'backup') && { model: model as AnsweringModel }),
     ...(rest.includes('fallback') && { fellBack: true }),

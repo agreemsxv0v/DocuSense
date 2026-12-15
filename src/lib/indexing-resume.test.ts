@@ -30,7 +30,7 @@ vi.mock('./gemini', () => ({
     return texts.map(() => [1, 0])
   },
 }))
-vi.mock('./follow-up', () => ({ searchQuestion: async () => '' }))
+vi.mock('./follow-up', () => ({ searchQuestion: async (question: string) => question }))
 vi.mock('./pinecone', () => ({
   namespaceOf: (id: string) => `${id}_v4`,
   getIndex: async () => ({
@@ -42,6 +42,9 @@ vi.mock('./pinecone', () => ({
       m.upserts.push(records.map((r) => r.id))
       for (const r of records) m.store.set(r.id, { values: r.values, metadata: r.metadata })
     },
+    listPaginated: async ({ prefix }: { prefix: string }) => ({
+      vectors: Array.from(m.store.keys()).filter((id) => id.startsWith(prefix)).map((id) => ({ id })),
+    }),
     query: async ({ topK }: { topK: number }) => {
       m.queries++
       return { matches: Array.from(m.store.values()).slice(0, topK).map((v) => ({ metadata: v.metadata })) }
@@ -86,25 +89,51 @@ describe('interrupted indexing of a large file', () => {
       expect(ids).toEqual(Array.from({ length: 100 }, (_, i) => `big-${i}`))
     })
 
-    it('never searches the partial index, and does not call it complete', async () => {
+    it('answers from what is saved and the words, says so, and does not call it complete', async () => {
       m.quota = 5
       await expect(indexDocuments('big', documents)).rejects.toThrow('429')
       const onIndexed = vi.fn()
-      m.queries = 0
-      await expect(ask(onIndexed)).rejects.toThrow('429')
-      expect(m.queries).toBe(0)
+      m.embeds.length = 0
+      const context = await ask(onIndexed)
+      expect(context.isComplete).toBe(false)
+      expect(context.partial).toEqual([{ name: 'big.txt', done: 100, total: 434 }])
       expect(onIndexed).not.toHaveBeenCalled()
-      // and what was saved is still just what was saved: nothing was added to look finished
+      // only the question was embedded, and nothing was added to look finished
+      expect(m.embeds.every((c) => c.task === 'RETRIEVAL_QUERY')).toBe(true)
       expect(m.store.size).toBe(100)
     })
 
-    it('fails the same way on every question while the quota is out, saving nothing twice', async () => {
+    it('answers the same way on every question while the quota is out, saving nothing twice', async () => {
       m.quota = 5
       await expect(indexDocuments('big', documents)).rejects.toThrow('429')
-      for (let i = 0; i < 3; i++) await expect(ask(vi.fn())).rejects.toThrow('429')
+      for (let i = 0; i < 3; i++) expect((await ask(vi.fn())).partial[0]).toMatchObject({ done: 100, total: 434 })
       const ids = m.upserts.flat()
       expect(new Set(ids).size).toBe(ids.length)
       expect(m.store.size).toBe(100)
+    })
+  })
+
+  describe('a search of a partly prepared file', () => {
+    it('joins the words of the whole file with the saved pieces, each passage once', async () => {
+      m.quota = 5
+      await expect(indexDocuments('big', documents)).rejects.toThrow('429')
+      // paragraph 4100 is far past the 100 pieces saved, so only its words can find it
+      const context = await ask(vi.fn(), 'What does Paragraph 4100 say?')
+      const passages = context.text.split('\n\n---\n\n')
+
+      expect(context.text).toContain('Paragraph 4100.')
+      expect(new Set(passages).size).toBe(passages.length)
+      expect(context.found.length).toBe(passages.length)
+      // some came from the saved pieces by meaning, and the one that matters by its words
+      expect(context.found.some((f) => f.meaning)).toBe(true)
+      expect(context.found.some((f) => f.keyword && !f.meaning)).toBe(true)
+      expect(passages.length).toBeLessThanOrEqual(11)
+    })
+
+    it('finds nothing to say when nothing is saved and no word matches', async () => {
+      const context = await ask(vi.fn(), 'Who is the zebra keeper?')
+      expect(context.partial).toEqual([{ name: 'big.txt', done: 0, total: 434 }])
+      expect(context.found).toEqual([])
     })
   })
 
@@ -116,20 +145,22 @@ describe('interrupted indexing of a large file', () => {
       m.upserts.length = 0
       m.embeds.length = 0
 
+      await indexDocuments('big', documents)
+      const resumed = m.upserts.flat()
       const onIndexed = vi.fn()
       const context = await ask(onIndexed)
-      const resumed = m.upserts.flat()
 
       expect(resumed.every((id) => Number(id.split('-')[1]) >= 100)).toBe(true)
       expect(resumed.length).toBe(m.store.size - 100)
       expect(new Set(resumed).size).toBe(resumed.length)
       expect(onIndexed).toHaveBeenCalledTimes(1)
-      expect(onIndexed).toHaveBeenCalledWith('big')
+      expect(onIndexed).toHaveBeenCalledWith('big', 434)
       expect(context.isComplete).toBe(false)
+      expect(context.partial).toEqual([])
     })
 
     it('searches the finished index on the next question and embeds only the question', async () => {
-      await ask(vi.fn())
+      await indexDocuments('big', documents)
       m.embeds.length = 0
       m.queries = 0
       m.upserts.length = 0
@@ -140,7 +171,7 @@ describe('interrupted indexing of a large file', () => {
       expect(m.embeds.every((c) => c.task === 'RETRIEVAL_QUERY')).toBe(true)
       expect(m.upserts).toEqual([])
       // a file shown as partly indexed is cleared once the index is seen to be complete
-      expect(onIndexed).toHaveBeenCalledWith('big')
+      expect(onIndexed).toHaveBeenCalledWith('big', 434)
     })
 
     it('resumes in steps across several questions and ends with every piece once', async () => {
@@ -151,7 +182,7 @@ describe('interrupted indexing of a large file', () => {
       for (const quota of [3, 3, 3, Infinity]) {
         m.embeds.length = 0
         m.quota = quota
-        await ask(vi.fn()).catch(() => {})
+        await indexDocuments('big', documents).catch(() => {})
       }
       const ids = m.upserts.flat()
       expect(ids.length).toBe(texts.length)
