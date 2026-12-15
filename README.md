@@ -173,12 +173,22 @@ npm run dev
 
 PDF, DOCX, TXT, CSV and XLSX. Old `.doc` and `.xls` files are not supported; save them in the newer format first.
 
-| Plan | File size | PDF pages | Text in other files |
-|---|---|---|---|
-| Free | 5 MB | 25 | 500,000 characters |
-| Pro | 16 MB | 100 | 2,000,000 characters |
+The same limits apply to everyone:
 
-A file over the page or text limit is marked as failed, with the reason. Scanned PDFs (pages that are pictures) are read by Gemini once, on upload, which takes longer; the text is saved with the file (`File.extractedText`, so run `npx prisma db push` when updating). Scans must be under 14 MB, and answers from them mention that figures are worth checking against the original. The reading model can be changed with `GEMINI_OCR_MODEL`. Spreadsheet views show the first 500 rows of each sheet. The limits are set in `src/config/stripe.ts`.
+| What | Limit |
+|---|---|
+| File size | 5 MB |
+| PDF pages | 1,000 |
+| Text in a PDF | 1,500,000 characters (about 600 pages of ordinary text) |
+| Text in other files | 500,000 characters |
+
+The text limit for PDFs is there because the text has to be embedded, and the free Gemini embedding tier allows only about 1,000 pieces a day and about 60 a minute. A PDF at the limit is about 800 pieces, so one file cannot use up the day. Files under 600,000 characters are sent to the model whole and need no waiting; larger ones are indexed first, which takes minutes.
+
+The size is checked twice: when the upload starts, and again on the real downloaded file, for every file type.
+
+A large file has to be indexed before it can be used. If that stops part way (the free embedding quota runs out, or the server's 5-minute limit is reached), the file can still be opened but is shown as *partly prepared*, with a note that the first question may take a few extra minutes. That question carries on from the last saved piece, and only then is the file shown as ready. A partly indexed file is never searched. This uses the existing `processingStage` field (`PARTIAL` on a successful file), so there is no database change.
+
+A file over a limit is marked as failed, with the reason. Scanned PDFs (pages that are pictures) are read by Gemini once, on upload, which takes longer; the text is saved with the file (`File.extractedText`, so run `npx prisma db push` when updating). Scans must be under 14 MB, and answers from them mention that figures are worth checking against the original. The reading model can be changed with `GEMINI_OCR_MODEL`. Spreadsheet views show the first 500 rows of each sheet. The limits are set in `src/config/limits.ts`. The per-plan numbers in `src/config/stripe.ts` are only used by the pricing page, which is switched off along with subscriptions.
 
 ## How answers are produced
 

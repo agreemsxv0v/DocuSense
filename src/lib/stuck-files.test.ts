@@ -37,7 +37,8 @@ describe('failStuckFiles', () => {
       uploadStatus: 'PROCESSING',
       processingStage: 'INDEXING',
     })
-    expect(toSuccess.data).toEqual({ uploadStatus: 'SUCCESS' })
+    // usable, but not shown as fully ready: its index is not known to be complete
+    expect(toSuccess.data).toEqual({ uploadStatus: 'SUCCESS', processingStage: 'PARTIAL' })
   })
 
   it('fails the others, with a reason', async () => {

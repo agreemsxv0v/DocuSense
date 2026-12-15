@@ -23,7 +23,6 @@ import { useTallBox } from './useTallBox'
 
 type Props = {
     isSignedIn: boolean
-    isSubscribed: boolean
     recent: { id: string; name: string }[]
 }
 
@@ -31,7 +30,7 @@ type Props = {
  * Add a file, type a question, and go straight to the answer. The file uploads as
  * soon as it is chosen, so the question can be typed in the meantime.
  */
-const NewChat = ({ isSignedIn, isSubscribed, recent }: Props) => {
+const NewChat = ({ isSignedIn, recent }: Props) => {
     const router = useRouter()
     const [file, setFile] = useState<File | null>(null)
     const [question, setQuestion] = useState('')
@@ -45,7 +44,7 @@ const NewChat = ({ isSignedIn, isSubscribed, recent }: Props) => {
     const [wantsChat, setWantsChat] = useState(false)
 
     const { upload, reset, explainRejection, isUploading, progress, step, maxSizeMB, dropzoneOptions } =
-        useFileUpload(isSubscribed, ({ id }) => setFileId(id))
+        useFileUpload(({ id }) => setFileId(id))
 
     const isBusy = isUploading && !fileId
 

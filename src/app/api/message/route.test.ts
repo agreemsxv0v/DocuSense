@@ -10,6 +10,7 @@ const m = vi.hoisted(() => {
     GeminiError,
     getUser: vi.fn(),
     findFiles: vi.fn(),
+    updateFiles: vi.fn(),
     findChat: vi.fn(),
     findMessages: vi.fn(),
     createMessage: vi.fn(),
@@ -30,7 +31,7 @@ vi.mock('next/server', async (importOriginal) => ({
 }))
 vi.mock('@/db', () => ({
   db: {
-    file: { findMany: m.findFiles },
+    file: { findMany: m.findFiles, updateMany: m.updateFiles },
     chat: { findFirst: m.findChat },
     message: {
       findMany: m.findMessages,
@@ -109,6 +110,24 @@ describe('POST /api/message', () => {
     // the method, then how long the answer took
     expect(m.createMessage.mock.calls[1]![0].data.retrieval).toMatch(/^full;model=fast;ms=\d+$/)
     expect(m.deleteMessages).not.toHaveBeenCalled()
+  })
+
+  it('clears "partly indexed" on a file once its index is found complete, and only then', async () => {
+    m.updateFiles.mockResolvedValue({ count: 1 })
+    m.getContext.mockImplementation(async (_files, _question, _onStep, _history, _onLater, onIndexed) => {
+      await onIndexed('f1')
+      return { isComplete: false, parts: 0, found: [], text: 'context' }
+    })
+    m.streamChat.mockImplementation(async ({ onComplete }) => {
+      await onComplete('Hi')
+      return textStream('Hi')
+    })
+    await events(await ask())
+
+    expect(m.updateFiles).toHaveBeenCalledWith({
+      where: { id: 'f1', processingStage: 'PARTIAL' },
+      data: { processingStage: null },
+    })
   })
 
   describe('choosing a model', () => {

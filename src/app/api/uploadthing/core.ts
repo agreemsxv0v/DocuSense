@@ -4,9 +4,9 @@ import { createUploadthing, type FileRouter } from "uploadthing/next"
 import { UploadThingError, UTApi } from "uploadthing/server"
 
 
-import { getUserSubscriptionPlan } from '@/lib/stripe'
-import { PLANS } from '@/config/stripe'
+import { formatCount, MAX_PDF_CHARS, MAX_PDF_PAGES, MAX_TEXT_CHARS, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@/config/limits'
 import { getExtension } from '@/lib/documents'
+import { PARTLY_INDEXED } from '@/lib/file-state'
 import { deleteChunks } from '@/lib/cleanup'
 import {
   countPdfPages,
@@ -24,34 +24,19 @@ import {
 
 const f = createUploadthing()
 
+// UploadThing only accepts sizes like 4MB or 8MB, so the route allows 8MB and the exact
+// limit is checked here, before the file is accepted. The limit is the same for everyone.
 export const middleware = async ({ files }: { files: readonly { name: string; size?: number }[] }) => {
+  if (files.some((file) => (file.size ?? 0) > MAX_UPLOAD_BYTES)) {
+    throw new UploadThingError(`This file is over ${MAX_UPLOAD_MB} MB, the largest that can be uploaded.`)
+  }
   if (files.some((file) => !getExtension(file.name))) {
     throw new UploadThingError('Only PDF, DOCX, TXT, CSV and XLSX files are supported.')
   }
   const { getUser } = getKindeServerSession()
   const user = await getUser()
   if (!user || !user.id) throw new UploadThingError('Please sign in again to upload.')
-  const subscriptionPlan = await getUserSubscriptionPlan()
-  return { subscriptionPlan, userId: user.id}
-}
-
-// UploadThing only accepts sizes like 4MB or 8MB, so the route allows 8MB and the exact limit is checked here
-export const FREE_MAX_MB = 5
-
-export const freeMiddleware = async (options: Parameters<typeof middleware>[0]) => {
-  if (options.files.some((file) => (file.size ?? 0) > FREE_MAX_MB * 1024 * 1024)) {
-    throw new UploadThingError(`This file is over ${FREE_MAX_MB} MB, the limit of the Free plan.`)
-  }
-  return middleware(options)
-}
-
-// the page picks the route, so the server has to check it
-export const proMiddleware = async (options: Parameters<typeof middleware>[0]) => {
-  const metadata = await middleware(options)
-  if (!metadata.subscriptionPlan.isSubscribed) {
-    throw new UploadThingError('Files this large need the Pro plan.')
-  }
-  return metadata
+  return { userId: user.id }
 }
 
 /** True when the file was deleted meanwhile, after removing what was just indexed. */
@@ -98,10 +83,19 @@ export const onUploadComplete = async ({
         const blob = await response.blob()
         const extension = getExtension(file.name)!
 
-        const { isSubscribed } = metadata.subscriptionPlan
-        const plan = PLANS.find((p) => p.name === (isSubscribed ? 'Pro' : 'Free'))!
+        // the size the browser reported can be wrong, so the real one is checked, for every type
+        if (blob.size > MAX_UPLOAD_BYTES) {
+          await db.file.update({
+            data: {
+              uploadStatus: 'FAILED',
+              failureReason: `It is ${(blob.size / (1024 * 1024)).toFixed(1)} MB. The largest that can be uploaded is ${MAX_UPLOAD_MB} MB.`,
+            },
+            where: { id: createdFile.id },
+          })
+          return
+        }
 
-        // PDFs are limited by page count, other files by amount of text
+        // PDFs are limited by page count (and, below, by text), other files by amount of text
         let docs = await loadDocuments(blob, file.name)
         let extractedText: string | undefined
         const length = docs[0]?.pageContent.length ?? 0
@@ -112,10 +106,10 @@ export const onUploadComplete = async ({
           pageCount = await countPdfPages(blob).catch(() => docs.length)
         }
 
-        if (extension === 'pdf' && pageCount > plan.pagesPerPdf) {
-          problem = `It has ${pageCount} pages. Your plan allows ${plan.pagesPerPdf} per PDF.`
-        } else if (extension !== 'pdf' && length > plan.charsPerFile) {
-          problem = `It has ${length.toLocaleString('en-US')} characters. Your plan allows ${plan.charsPerFile.toLocaleString('en-US')}.`
+        if (extension === 'pdf' && pageCount > MAX_PDF_PAGES) {
+          problem = `It has ${formatCount(pageCount)} pages. A PDF can have up to ${formatCount(MAX_PDF_PAGES)}.`
+        } else if (extension !== 'pdf' && length > MAX_TEXT_CHARS) {
+          problem = `It has ${formatCount(length)} characters. A file can have up to ${formatCount(MAX_TEXT_CHARS)}.`
         } else if (
           extension === 'pdf' &&
           looksScanned(docs.filter((doc) => doc.pageContent.trim()).length, pageCount)
@@ -130,6 +124,14 @@ export const onUploadComplete = async ({
             const pages = await transcribePdf(blob, pageCount)
             docs = documentsFromPages(pages)
             extractedText = pages.join(PAGE_BREAK)
+          }
+        }
+
+        // after reading, so that a scan counts by the text found in it
+        if (!problem && extension === 'pdf') {
+          const chars = docs.reduce((total, doc) => total + doc.pageContent.length, 0)
+          if (chars > MAX_PDF_CHARS) {
+            problem = `It has ${formatCount(chars)} characters of text. A PDF can have up to ${formatCount(MAX_PDF_CHARS)}, about ${formatCount(Math.round(MAX_PDF_CHARS / 2_500))} pages of ordinary text.`
           }
         }
 
@@ -148,6 +150,8 @@ export const onUploadComplete = async ({
         // Large files can only be used once indexed. A failure here still leaves the
         // file viewable; chat retries on the first question.
         const indexing = indexingPlan(docs, file.name)
+        // false when indexing stopped part way: the file can be opened, but is not shown as fully ready
+        let isIndexed = true
 
         if (indexing === 'required') {
           await db.file.update({
@@ -161,15 +165,21 @@ export const onUploadComplete = async ({
               data: { processingStage: 'INDEXING' },
             })
 
-          await indexDocuments(createdFile.id, docs, false, keepAlive).catch((error) =>
+          await indexDocuments(createdFile.id, docs, false, keepAlive).catch((error) => {
+            isIndexed = false
             console.error('Indexing failed for', createdFile.name, error)
-          )
+          })
 
           if (await dropIfDeleted(createdFile.id)) return
         }
 
         await db.file.update({
-          data: { uploadStatus: 'SUCCESS', ...(extractedText ? { extractedText } : {}) },
+          data: {
+            uploadStatus: 'SUCCESS',
+            // the step that was shown while working is cleared; chat finishes a partial index
+            processingStage: isIndexed ? null : PARTLY_INDEXED,
+            ...(extractedText ? { extractedText } : {}),
+          },
           where: { id: createdFile.id },
         })
 
@@ -225,12 +235,8 @@ export const ourFileRouter = {
       }
     }),
 
-  freePlanUploader: f({ blob: { maxFileSize: '8MB' } }, { awaitServerData: false })
-    .middleware(freeMiddleware)
-    .onUploadComplete(onUploadComplete),
-  
-  proPlanUploader: f({ blob: { maxFileSize: '16MB' } }, { awaitServerData: false })
-    .middleware(proMiddleware)
+  documentUploader: f({ blob: { maxFileSize: '8MB' } }, { awaitServerData: false })
+    .middleware(middleware)
     .onUploadComplete(onUploadComplete),
 } satisfies FileRouter
  

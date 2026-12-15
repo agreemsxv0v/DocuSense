@@ -5,7 +5,6 @@ import SplitPane from "@/components/SplitPane"
 import ChatWrapper from "@/components/chat/ChatWrapper"
 import { db } from "@/db"
 import { getExtension } from "@/lib/documents"
-import { getUserSubscriptionPlan } from "@/lib/stripe"
 import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server'
 import { notFound, redirect } from "next/navigation"
 
@@ -28,16 +27,12 @@ const Page = async ({ params }: PageProps) => {
         redirect(`/auth-callback?origin=dashboard/${fileid}`)
     }
 
-    // fetched together, so the page waits only as long as the slower one
-    const [file, plan] = await Promise.all([
-        db.file.findFirst({
-            where: {
-                id: fileid,
-                userId: user.id,
-            },
-        }),
-        getUserSubscriptionPlan(),
-    ])
+    const file = await db.file.findFirst({
+        where: {
+            id: fileid,
+            userId: user.id,
+        },
+    })
 
     if (!file) notFound()
     const extension = getExtension(file.name) ?? "pdf"
@@ -56,7 +51,7 @@ const Page = async ({ params }: PageProps) => {
                         )}
                     </div>
                 }
-                right={<ChatWrapper isSubscribed={plan.isSubscribed} fileId={file.id} />}
+                right={<ChatWrapper fileId={file.id} />}
             />
         </div>
     )

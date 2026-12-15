@@ -4,6 +4,7 @@ import {
     ChevronLeft,
     ChevronLeftCircle,
     ChevronRightCircle,
+    Info,
     Loader2,
     XCircle,
 } from "lucide-react";
@@ -15,7 +16,8 @@ import StepList from "../StepList";
 import { buttonVariants } from "../ui/button";
 import Link from "next/link";
 import { ChatContextProvider } from "./ChatContext";
-import { PLANS } from "@/config/stripe";
+import { fileState, PARTIAL_NOTICE } from "@/lib/file-state";
+import { formatCount, MAX_PDF_CHARS, MAX_PDF_PAGES, MAX_TEXT_CHARS, MAX_UPLOAD_MB } from "@/config/limits";
 
 type FileStatus = {
     status: "PENDING" | "PROCESSING" | "FAILED" | "SUCCESS";
@@ -27,12 +29,10 @@ const PROCESSING_STEPS = ["File uploaded", "Reading the file", "Preparing it for
 
 interface ChatWrapperProps {
     fileId: string;
-    isSubscribed: boolean;
 }
 
 const ChatPanel = ({
     fileId,
-    isSubscribed,
     data,
     isLoading,
 }: ChatWrapperProps & { data?: FileStatus; isLoading: boolean }) => {
@@ -76,8 +76,6 @@ const ChatPanel = ({
             </div>
         );
 
-    const plan = PLANS.find((p) => p.name === (isSubscribed ? "Pro" : "Free"))!;
-
     if (data?.status === "FAILED")
         return (
             <div className="relative min-h-full bg-zinc-50 dark:bg-zinc-950 flex flex-col justify-between gap-2">
@@ -86,15 +84,12 @@ const ChatPanel = ({
                         <XCircle className="h-8 w-8 text-red-500" />
                         <h3 className="font-semibold text-xl">Couldn&apos;t process this file</h3>
                         <p className='text-zinc-500 dark:text-zinc-400 text-sm'>
-                            {data.reason ?? 'It may be too large for your plan, or damaged.'}
+                            {data.reason ?? 'It may be too large, or damaged.'}
                         </p>
                         <p className='text-zinc-500 dark:text-zinc-400 text-sm'>
-                            Your{' '}
-                            <span className='font-medium'>{plan.name}</span>{' '}
-                            plan supports files up to {isSubscribed ? '16' : '5'} MB and{' '}
-                            {plan.pagesPerPdf} pages per PDF, or{' '}
-                            {plan.charsPerFile.toLocaleString('en-US')} characters
-                            of text for other files.
+                            Files can be up to {MAX_UPLOAD_MB} MB. A PDF can have up to{' '}
+                            {formatCount(MAX_PDF_PAGES)} pages and {formatCount(MAX_PDF_CHARS)} characters of
+                            text; other files up to {formatCount(MAX_TEXT_CHARS)} characters.
                         </p>
                         <div className="flex flex-wrap justify-center">
                             <Link
@@ -134,6 +129,14 @@ const ChatPanel = ({
     return (
         <div className="relative min-h-full bg-zinc-50 dark:bg-zinc-950 flex flex-col justify-between gap-2">
             <div className="flex-1 justify-between flex flex-col mb-28 sm:mb-20">
+                {data && fileState({ uploadStatus: data.status, processingStage: data.stage }) === "partial" ? (
+                    <p
+                        role="status"
+                        className="mx-4 mt-3 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200">
+                        <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                        {PARTIAL_NOTICE}
+                    </p>
+                ) : null}
                 <Messages target={{ fileId }} />
             </div>
 

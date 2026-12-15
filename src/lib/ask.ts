@@ -71,6 +71,7 @@ export const askAboutFiles = async ({
   onMethod,
   onAnswer,
   onLater,
+  onIndexed,
 }: {
   files: StoredFile[]
   message: string
@@ -86,8 +87,10 @@ export const askAboutFiles = async ({
   /** the whole answer, with its quotes marked as found or not found */
   onAnswer?: (text: string) => Promise<void>
   onLater?: Later
+  /** a file's search index is complete, which may be news to whoever shows its state */
+  onIndexed?: (fileId: string) => unknown
 }) => {
-  const context = await getContext(files, message, (step) => onStep?.(step), history, onLater)
+  const context = await getContext(files, message, (step) => onStep?.(step), history, onLater, onIndexed)
 
   const method = context.parts ? withFound(`rag:${context.parts}`, context.found) : 'full'
   onStep?.('writing')

@@ -7,6 +7,7 @@ import { smallTalkReply } from '@/lib/small-talk'
 import { GeminiError, TIMEOUT_STATUS } from '@/lib/gemini'
 import { isAiConfigured } from '@/lib/indexing'
 import { withDuration } from '@/lib/retrieval'
+import { PARTLY_INDEXED } from '@/lib/file-state'
 import { SendMessageValidator } from '@/lib/validators/SendMessageValidators'
 import type { ChatEvent } from '@/types/chat'
 import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server'
@@ -126,6 +127,11 @@ export const POST = async (req: NextRequest) => {
           model,
           onStep: (step) => send({ step }),
           onLater: (fileId, work) => void later.push({ fileId, work }),
+          // a file shown as partly indexed is ready now
+          onIndexed: (fileId) =>
+            db.file
+              .updateMany({ where: { id: fileId, processingStage: PARTLY_INDEXED }, data: { processingStage: null } })
+              .catch((e) => console.error('Could not update the file', e)),
           // saved with the answer, to show how it was produced
           onMethod: (method) => {
             retrieval = method
