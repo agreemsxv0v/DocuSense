@@ -39,13 +39,13 @@ const LABELS: Record<Source['from'], string> = {
     general: 'Not from your document (AI general knowledge)',
 }
 
-const SourceNote = ({ from, search, isMultiFile }: Source & { isMultiFile?: boolean }) => {
+const SourceNote = ({ from, search, isMultiFile, bare }: Source & { isMultiFile?: boolean; bare?: boolean }) => {
     const isOutside = from !== 'document'
     const Icon = isOutside ? Globe : FileText
 
     return (
         <div
-            className={`mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-zinc-300 pt-1.5 text-xs dark:border-zinc-700 ${isOutside ? 'text-amber-700 dark:text-amber-400' : 'text-zinc-500 dark:text-zinc-400'}`}>
+            className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-xs ${bare ? 'mt-1' : 'mt-2 border-t border-zinc-300 pt-1.5 dark:border-zinc-700'} ${isOutside ? 'text-amber-700 dark:text-amber-400' : 'text-zinc-500 dark:text-zinc-400'}`}>
             <span className='flex items-center gap-1.5'>
                 <Icon className='h-3.5 w-3.5 shrink-0' />
                 {isMultiFile ? LABELS[from].replace('your document', 'your files') : LABELS[from]}
