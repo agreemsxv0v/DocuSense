@@ -15,6 +15,11 @@ import type { ChatTarget } from "@/types/chat"
 import type { ExtendedMessage } from "@/types/message"
 import { ChatToolsSlot } from "./ChatToolsSlot"
 import ChatToolsMenu from "./ChatToolsMenu"
+import UnansweredNote from "./UnansweredNote"
+import { unansweredQuestions, unansweredState } from "@/lib/unanswered"
+
+/** How often the chat looks for an answer still being written after the page lost it. */
+const WAITING_REFRESH_MS = 5_000
 
 const TOOL_BUTTON = 'flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-600 shadow-md dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
 
@@ -48,6 +53,11 @@ const Messages = ({ target }: MessagesProps) => {
             getNextPageParam: (lastPage) =>
                 lastPage?.nextCursor,
             keepPreviousData: true,
+            // an answer is still on its way: look again until it is there, or cannot come
+            refetchInterval: (data) =>
+                data && unansweredQuestions(data.pages.flatMap((page) => page.messages)).some((question) => unansweredState(question) === 'writing')
+                    ? WAITING_REFRESH_MS
+                    : false,
         }
     )
 
@@ -66,6 +76,8 @@ const Messages = ({ target }: MessagesProps) => {
         ...(isAiThinking ? [loadingMessage] : []),
         ...(messages ?? []),
     ]
+
+    const unanswered = new Set(unansweredQuestions(messages ?? []).map(({ id }) => id))
 
     const lastMessageRef = useRef<HTMLDivElement>(null)
     const toolsSlot = useContext(ChatToolsSlot)
@@ -120,6 +132,7 @@ const Messages = ({ target }: MessagesProps) => {
                                 />
                             )
                         })}
+                        {turn.question && unanswered.has(turn.question.id) ? <UnansweredNote question={turn.question} /> : null}
                     </div>
                 ))
             ) : isLoading ? (<div className='w-full flex flex-col gap-2'>

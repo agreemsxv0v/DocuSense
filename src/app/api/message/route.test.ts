@@ -15,6 +15,8 @@ const m = vi.hoisted(() => {
     findMessages: vi.fn(),
     createMessage: vi.fn(),
     deleteMessages: vi.fn(),
+    findMessage: vi.fn(),
+    updateMessages: vi.fn(),
     getContext: vi.fn(),
     streamChat: vi.fn(),
     isAiConfigured: vi.fn(),
@@ -37,6 +39,8 @@ vi.mock('@/db', () => ({
       findMany: m.findMessages,
       create: m.createMessage,
       deleteMany: m.deleteMessages,
+      findFirst: m.findMessage,
+      updateMany: m.updateMessages,
     },
   },
 }))
@@ -70,7 +74,10 @@ describe('POST /api/message', () => {
     m.isAiConfigured.mockReturnValue(true)
     m.findFiles.mockResolvedValue([{ id: 'f1', name: 'a.pdf', url: 'http://x' }])
     m.findMessages.mockResolvedValue([])
-    m.createMessage.mockResolvedValue({ id: 'q1' })
+    m.createMessage.mockResolvedValue({ id: 'q1', createdAt: new Date('2026-12-27T10:00:00Z') })
+    // the question is still there, and Stop was not pressed
+    m.findMessage.mockResolvedValue({ retrieval: null })
+    m.updateMessages.mockResolvedValue({ count: 1 })
     m.deleteMessages.mockResolvedValue({ count: 1 })
     m.getContext.mockResolvedValue({ isComplete: true, parts: 0, found: [], partial: [], text: 'content' })
   })
@@ -336,7 +343,7 @@ describe('POST /api/message', () => {
     expect(m.streamChat).not.toHaveBeenCalled()
   })
 
-  it('keeps the question when the page was closed', async () => {
+  it('keeps the question, marked as failed, when the answer fails after the page was closed', async () => {
     let fail!: (error: Error) => void
     m.streamChat.mockReturnValue(new Promise((_, reject) => (fail = reject)))
 
@@ -346,21 +353,35 @@ describe('POST /api/message', () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
 
     expect(m.deleteMessages).not.toHaveBeenCalled()
+    // unless Stop already marked it
+    expect(m.updateMessages).toHaveBeenCalledWith({ where: { id: 'q1', retrieval: null }, data: { retrieval: 'failed' } })
   })
 
-  it('cancels the answer, and saves none of it, when Stop is pressed', async () => {
-    const cancelled = vi.fn()
+  it('says which question it is, so Stop can name it', async () => {
+    m.streamChat.mockResolvedValue(textStream('ok'))
+    const response = await ask()
+    expect(response.headers.get('X-Question-Id')).toBe('q1')
+    await events(response)
+  })
+
+  // an answer that keeps going after the page stops reading, until it is finished
+  const leaveDuringAnswer = async () => {
+    let finish!: () => void
     let complete!: (text: string) => Promise<void>
     m.streamChat.mockImplementation(async ({ onComplete }) => {
       complete = onComplete
-      let hasSent = false
+      let step = 0
       return new ReadableStream<Uint8Array>({
-        pull(controller) {
-          if (hasSent) return new Promise(() => {}) // still writing
-          hasSent = true
-          controller.enqueue(new TextEncoder().encode('Half an '))
+        async pull(controller) {
+          step++
+          if (step === 1) return controller.enqueue(new TextEncoder().encode('Half an '))
+          if (step === 2) {
+            await new Promise<void>((resolve) => (finish = resolve))
+            return controller.enqueue(new TextEncoder().encode('answer'))
+          }
+          await complete('Half an answer')
+          controller.close()
         },
-        cancel: cancelled,
       })
     })
 
@@ -368,14 +389,94 @@ describe('POST /api/message', () => {
     let received = ''
     while (!received.includes('Half an')) received += new TextDecoder().decode((await reader.read()).value)
     await reader.cancel()
-    await complete('Half an answer')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    finish()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+
+  it('still saves the answer, under its question, when the page was closed or lost its connection', async () => {
+    await leaveDuringAnswer()
+
+    expect(m.createMessage).toHaveBeenCalledTimes(2)
+    const saved = m.createMessage.mock.calls[1]![0].data
+    expect(saved).toMatchObject({ isUserMessage: false, text: 'Half an answer', fileId: 'f1' })
+    // just after the question, even if another one was asked meanwhile
+    expect(saved.createdAt).toEqual(new Date('2026-12-27T10:00:00.001Z'))
+    expect(m.deleteMessages).not.toHaveBeenCalled()
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
+  it('saves none of the answer when Stop was pressed, and keeps the question', async () => {
+    m.findMessage.mockResolvedValue({ retrieval: 'stopped' })
+    await leaveDuringAnswer()
+
+    expect(m.createMessage).toHaveBeenCalledTimes(1)
+    expect(m.deleteMessages).not.toHaveBeenCalled()
+    expect(m.updateMessages).not.toHaveBeenCalled()
+  })
+
+  it('stops Gemini, a few seconds after the page went, when Stop was pressed', async () => {
+    m.findMessage.mockResolvedValue({ retrieval: 'stopped' })
+    const cancelled = vi.fn()
+    let clock = Date.parse('2026-12-27T10:00:00Z')
+    vi.spyOn(Date, 'now').mockImplementation(() => clock)
+    let sendMore!: () => void
+    m.streamChat.mockImplementation(async () => {
+      let step = 0
+      return new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          if (step++ > 0) await new Promise<void>((resolve) => (sendMore = resolve))
+          controller.enqueue(new TextEncoder().encode('more '))
+        },
+        cancel: cancelled,
+      })
+    })
+
+    const reader = (await ask()).body!.getReader()
+    await reader.read()
+    await reader.cancel()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    clock += 6_000
+    sendMore()
     await new Promise((resolve) => setTimeout(resolve, 20))
 
     expect(cancelled).toHaveBeenCalled()
-    // only the question was saved, and it stays
     expect(m.createMessage).toHaveBeenCalledTimes(1)
-    expect(m.deleteMessages).not.toHaveBeenCalled()
-    expect(console.error).not.toHaveBeenCalled()
+    vi.mocked(Date.now).mockRestore()
+  })
+
+  it('saves none of the answer when the question was removed meanwhile, as by clearing the chat', async () => {
+    m.findMessage.mockResolvedValue(null)
+    await leaveDuringAnswer()
+    expect(m.createMessage).toHaveBeenCalledTimes(1)
+  })
+
+  describe('asking again in place of a question with no answer', () => {
+    const old = { id: 'q0', isUserMessage: true, createdAt: new Date('2026-12-27T09:00:00Z') }
+
+    it('removes the old question when nothing answered it', async () => {
+      m.findMessage.mockResolvedValueOnce(old).mockResolvedValueOnce(null)
+      m.streamChat.mockResolvedValue(textStream('ok'))
+      await events(await ask({ fileId: 'f1', message: 'What is this?', replaces: 'q0' }))
+
+      // only one of the user's own questions, in this chat
+      expect(m.findMessage.mock.calls[0]![0]).toEqual({ where: { id: 'q0', userId: 'u1', isUserMessage: true, fileId: 'f1' } })
+      expect(m.deleteMessages).toHaveBeenCalledWith({ where: { id: 'q0' } })
+    })
+
+    it('keeps it when an answer came after all', async () => {
+      m.findMessage.mockResolvedValueOnce(old).mockResolvedValueOnce({ id: 'a0', isUserMessage: false })
+      m.streamChat.mockResolvedValue(textStream('ok'))
+      await events(await ask({ fileId: 'f1', message: 'What is this?', replaces: 'q0' }))
+      expect(m.deleteMessages).not.toHaveBeenCalled()
+    })
+
+    it("does nothing with someone else's question", async () => {
+      m.findMessage.mockResolvedValueOnce(null)
+      m.streamChat.mockResolvedValue(textStream('ok'))
+      await events(await ask({ fileId: 'f1', message: 'What is this?', replaces: 'theirs' }))
+      expect(m.deleteMessages).not.toHaveBeenCalled()
+    })
   })
 
   it('reads a multi-file chat only for its owner', async () => {

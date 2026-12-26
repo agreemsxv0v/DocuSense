@@ -9,12 +9,17 @@ import { useModelChoice } from "../useModelChoice";
 import { takeQuestion } from "@/lib/pending-question";
 import { latestAttempt } from "@/lib/restart";
 
+/** A failure the server reported: the question was taken back, and nothing more will come. */
+class AnswerError extends Error {}
+
 type StreamResponse = {
     addMessage: () => void,
     /** sends a question that was not typed, such as a suggested one */
     askQuestion: (question: string) => void,
     /** asks the question of a saved answer again, for a new one */
     askAgain: (answerId: string) => void,
+    /** asks a question that got no answer again, in its place */
+    retryQuestion: (questionId: string, text: string) => void,
     /** gives up on the answer that is arriving; the question stays in the chat */
     stopAnswer: () => void,
     message: string,
@@ -37,6 +42,7 @@ export const ChatContext = createContext<StreamResponse>({
     addMessage: () => { },
     askQuestion: () => { },
     askAgain: () => { },
+    retryQuestion: () => { },
     stopAnswer: () => { },
     message: '',
     setDraft: () => { },
@@ -70,14 +76,23 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
     const { toast } = useToast()
     const backupMessage = useRef('');
     const abort = useRef<AbortController>();
+    // the saved question being answered, once the server has said which it is
+    const serverQuestionId = useRef<string | null>(null)
+    // the server took the question, so it may still write the answer if the connection drops
+    const isReceived = useRef(false)
+    // Stop was pressed before the server said which question it was
+    const isStopWanted = useRef(false)
+    const { mutate: markStopped } = trpc.stopAnswer.useMutation()
 
     const { mutate: sendMessage, isLoading: isSending } = useMutation({
         mutationFn: async ({
             message,
             fresh,
+            replaces,
         }: {
             message: string
             fresh?: boolean
+            replaces?: string
         }) => {
             const response = await fetch('/api/message', {
                 method: 'POST',
@@ -87,14 +102,18 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                     message,
                     fresh,
                     model,
+                    replaces,
                 }),
             })
+            serverQuestionId.current = response.headers.get('X-Question-Id')
+            if (isStopWanted.current) stopAnswer()
 
             if (response.status === 401) window.location.replace('/api/auth/login')
 
             if (!response.ok) {
-                throw new Error((await response.text()) || 'Failed to send message')
+                throw new AnswerError((await response.text()) || 'Failed to send message')
             }
+            isReceived.current = true
 
             const reader = response.body!.getReader()
             const decoder = new TextDecoder()
@@ -116,7 +135,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                 for (const line of lines.filter(Boolean)) {
                     const event: ChatEvent = JSON.parse(line)
 
-                    if ('error' in event) throw new Error(event.error)
+                    if ('error' in event) throw new AnswerError(event.error)
                     if ('step' in event) {
                         setSteps((previous) => [...previous, event.step])
                         continue
@@ -189,10 +208,13 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
             }
         },
 
-        onMutate: async ({ message }) => {
+        onMutate: async ({ message, replaces }) => {
             backupMessage.current = message
             // made here, so that Stop works from the first moment
             abort.current = new AbortController()
+            serverQuestionId.current = null
+            isReceived.current = false
+            isStopWanted.current = false
             setMessage('')
 
             // step 1
@@ -221,7 +243,11 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                         }
                     }
 
-                    let newPages = [...old.pages]
+                    // the one asked again in its place goes
+                    let newPages = old.pages.map((page) => ({
+                        ...page,
+                        messages: page.messages.filter(({ id }) => id !== replaces),
+                    }))
                     let latestPage = newPages[0]!
 
                     latestPage.messages = [question, ...latestPage.messages]
@@ -252,6 +278,27 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                             })),
                         }
                 )
+                return
+            }
+
+            // the connection broke while the answer was coming: the server goes on writing it,
+            // and the question stays, to show it there once it is saved
+            if (isReceived.current && !(error instanceof AnswerError)) {
+                utils.getFileMessages.setInfiniteData(
+                    { ...target, limit: INFINITE_QUERY_LIMIT },
+                    (old) =>
+                        old && {
+                            ...old,
+                            pages: old.pages.map((page) => ({
+                                ...page,
+                                messages: page.messages.filter(({ id }) => id !== 'ai-response'),
+                            })),
+                        }
+                )
+                toast({
+                    title: 'Connection lost',
+                    description: 'The answer is still being written, and will appear under your question when it is ready.',
+                })
                 return
             }
 
@@ -315,7 +362,27 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
         if (typeof question?.text === 'string') sendMessage({ message: question.text, fresh: true })
     }
 
-    const stopAnswer = () => abort.current?.abort()
+    function stopAnswer() {
+        const questionId = serverQuestionId.current
+        if (!questionId && !isStopWanted.current) {
+            // the server is about to say which question it is, so that it can be told: wait for that
+            isStopWanted.current = true
+            // unless it takes too long, when stopping now matters more (this answer's, not a later one)
+            const controller = abort.current
+            setTimeout(() => controller?.abort(), 3000)
+            return
+        }
+        abort.current?.abort()
+        // otherwise the server would still save the answer
+        if (questionId) {
+            markStopped({ questionId }, { onSettled: () => utils.getFileMessages.invalidate(target) })
+        }
+    }
+
+    const retryQuestion = (questionId: string, text: string) => {
+        if (isSending || !isReady) return
+        sendMessage({ message: text, replaces: questionId })
+    }
 
     // a question typed on the new chat page, before the file was uploaded
     const fileId = 'fileId' in target ? target.fileId : undefined
@@ -339,6 +406,7 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
                 addMessage,
                 askQuestion,
                 askAgain,
+                retryQuestion,
                 stopAnswer,
                 message,
                 setDraft,
