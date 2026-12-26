@@ -7,7 +7,7 @@ const THANKS = /^(thanks?( you)?( so much| a lot| very much)?|thank u|thanx|thx|
 export const smallTalkReply = (message: string, isMultiFile = false) => {
   const text = message.trim()
   const documents = isMultiFile ? 'files' : 'document'
-  if (GREETING.test(text)) return `Hello! What would you like to know about your ${documents}?`
-  if (THANKS.test(text)) return `You're welcome! Ask me anything else about your ${documents}.`
+  if (GREETING.test(text)) return `Hi! I'm DocuSense, and I've read your ${documents}. What would you like to know?`
+  if (THANKS.test(text)) return `You're welcome! I'm here if you have more questions about your ${documents}.`
   return null
 }
