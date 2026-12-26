@@ -85,9 +85,9 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                             </p>
                         ) : null}
                         {usage.hint}
-                        {/* one bar holding the question and its buttons. On a phone, and for a
-                            long question, the text gets the whole width with the buttons under it */}
-                        <div className={cn('flex flex-wrap items-end justify-end gap-1 rounded-[1.75rem] border border-zinc-300 bg-white py-1.5 pl-2 pr-1.5 shadow-sm transition-colors focus-within:border-blue-500 dark:border-zinc-700 dark:bg-zinc-900', !isTall && 'sm:flex-nowrap')}>
+                        {/* one bar holding the question and its buttons. A long question gets the
+                            whole width, with the buttons under it */}
+                        <div className={cn('flex flex-wrap items-end justify-end gap-1 rounded-[1.75rem] border border-zinc-300 bg-white py-1.5 pl-2 pr-1.5 shadow-sm transition-colors focus-within:border-blue-500 dark:border-zinc-700 dark:bg-zinc-900', !isTall && 'flex-nowrap')}>
                             <Textarea
                                 disabled={isDisabled}
                                 rows={1}
@@ -113,10 +113,10 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
                                     }
                                 }}
                                 placeholder='Ask a question...'
-                                className={cn('w-full min-w-0 resize-none border-0 bg-transparent px-2 py-1.5 text-base sm:text-sm focus-visible:ring-0 focus-visible:ring-offset-0 scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch', !isTall && 'sm:w-auto sm:flex-1')}
+                                className={cn('w-full min-w-0 resize-none border-0 bg-transparent px-2 py-1.5 text-base sm:text-sm focus-visible:ring-0 focus-visible:ring-offset-0 scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch', !isTall && 'w-auto flex-1')}
                             />
 
-                            <div className={cn('mr-auto', !isTall && 'sm:mr-0')}>
+                            <div className={cn('mr-auto', !isTall && 'mr-0')}>
                                 <ModelPicker model={model} setModel={setModel} />
                             </div>
 
