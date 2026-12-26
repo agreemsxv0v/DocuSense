@@ -4,8 +4,9 @@ import { smallTalkReply } from './small-talk'
 describe('smallTalkReply', () => {
   it('answers a greeting', () => {
     for (const text of ['hi', 'hii', 'Hiii!', 'hey', 'Hello', 'hello there', 'hlo', 'Good morning.']) {
-      expect(smallTalkReply(text), text).toMatch(/^Hello!/)
+      expect(smallTalkReply(text), text).toBe("Hi! I'm DocuSense, and I've read your document. What would you like to know?")
     }
+    expect(smallTalkReply('hi', true)).toMatch(/your files\./)
   })
 
   it('answers a thank-you', () => {
