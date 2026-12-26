@@ -29,6 +29,7 @@ const Page = async ({ params }: { params: Promise<{ chatid: string }> }) => {
                     </div>
                 }
                 right={<MultiChatWrapper chatId={chat.id} />}
+                title={chat.files.length === 1 ? chat.files[0]!.name : `${chat.files.length} files`}
             />
         </div>
     )

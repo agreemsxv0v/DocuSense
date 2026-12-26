@@ -23,7 +23,18 @@ const ICONS: Record<Status, { Icon: typeof CheckCircle2; colour: string; label: 
 }
 
 /** Paste a job description and see how well the resume fits it. */
-const JobMatchButton = ({ fileId, className }: { fileId: string; className?: string }) => {
+const JobMatchButton = ({
+    fileId,
+    className,
+    open,
+    onOpenChange,
+}: {
+    fileId: string
+    className?: string
+    /** opened from somewhere else, such as the menu on a phone: then it has no button of its own */
+    open?: boolean
+    onOpenChange?: (open: boolean) => void
+}) => {
     const [job, setJob] = useState('')
     // a file never changes, so once is enough
     const { data: isResume } = trpc.isResume.useQuery(
@@ -36,13 +47,15 @@ const JobMatchButton = ({ fileId, className }: { fileId: string; className?: str
     if (!isResume) return null
 
     return (
-        <Dialog>
-            <DialogTrigger asChild>
-                <button type='button' className={className}>
-                    <Briefcase className='h-3.5 w-3.5' />
-                    Match a job
-                </button>
-            </DialogTrigger>
+        <Dialog {...(open === undefined ? {} : { open, onOpenChange })}>
+            {open === undefined ? (
+                <DialogTrigger asChild>
+                    <button type='button' className={className}>
+                        <Briefcase className='h-3.5 w-3.5' />
+                        Match a job
+                    </button>
+                </DialogTrigger>
+            ) : null}
             <DialogContent className='max-h-[85dvh] max-w-[calc(100%-2rem)] overflow-y-auto rounded-lg sm:max-w-xl'>
                 <DialogHeader>
                     <DialogTitle>How well does this resume match a job?</DialogTitle>

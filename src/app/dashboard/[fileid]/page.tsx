@@ -52,6 +52,7 @@ const Page = async ({ params }: PageProps) => {
                     </div>
                 }
                 right={<ChatWrapper fileId={file.id} />}
+                title={file.name}
             />
         </div>
     )

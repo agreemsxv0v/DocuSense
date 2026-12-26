@@ -1,13 +1,13 @@
 import { cn } from "@/lib/utils"
 import { ExtendedMessage } from "@/types/message"
-import { forwardRef, useContext } from "react"
+import { forwardRef, useContext, useLayoutEffect, useRef, useState } from "react"
 import { ChatContext } from "./ChatContext"
 import UserAvatar from "../UserAvatar"
 import { trpc } from "@/app/_trpc/client"
 import LogoMark from "../LogoMark"
 import CodeBlock from "./CodeBlock"
-import SourceNote, { splitSource } from "./SourceNote"
-import MethodNote from "./MethodNote"
+import { splitSource } from "./SourceNote"
+import AnswerNotes from "./AnswerNotes"
 import QuoteNote from "./QuoteNote"
 import { splitQuotes } from "@/lib/quotes"
 import { splitExports } from "@/lib/export"
@@ -16,6 +16,7 @@ import CopyButton from "./CopyButton"
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { format } from "date-fns"
+import { ChevronDown } from "lucide-react"
 
 interface MessageProps {
     message: ExtendedMessage
@@ -41,14 +42,32 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
     // files the user asked for are shown as download buttons
     const exported = quoted ? splitExports(quoted.text) : undefined
 
+    // a long question shows two lines, and opens to show the rest
+    const questionRef = useRef<HTMLDivElement>(null)
+    const [isQuestionOpen, setIsQuestionOpen] = useState(false)
+    const [isQuestionLong, setIsQuestionLong] = useState(false)
+    useLayoutEffect(() => {
+        const box = questionRef.current
+        if (!box || !message.isUserMessage) return
+        const measure = () => { if (!isQuestionOpen) setIsQuestionLong(box.scrollHeight > box.clientHeight + 1) }
+        measure()
+        const observer = new ResizeObserver(measure)
+        observer.observe(box)
+        return () => observer.disconnect()
+    }, [message.isUserMessage, message.text, isQuestionOpen])
+
     return (
-        <div className={cn('flex items-end', {
-            'justify-end': message.isUserMessage,
-        })}>
+        <div
+            data-message-id={message.id}
+            className={cn('relative flex items-end', {
+                'justify-end': message.isUserMessage,
+            })}>
+            {/* seen whole as soon as the top of the message is reached, however long it is */}
+            <div ref={ref} aria-hidden className='pointer-events-none absolute left-0 top-0 h-px w-px' />
+            {/* on a phone the colours tell who is speaking, and the room goes to the text */}
             <div
-                ref={ref}
                 className={cn(
-                    'relative flex h-6 w-6 shrink-0 items-center justify-center sm:h-8 sm:w-8',
+                    'relative hidden h-8 w-8 shrink-0 items-center justify-center sm:flex',
                     {
                         'order-2': message.isUserMessage,
                         'order-1': !message.isUserMessage,
@@ -56,17 +75,17 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                     }
                 )}>
                 {message.isUserMessage ? (
-                    <UserAvatar className='h-6 w-6 text-xs sm:h-8 sm:w-8 sm:text-sm' imageUrl={profile?.imageUrl ?? ''} email={profile?.email} />
+                    <UserAvatar className='h-8 w-8 text-sm' imageUrl={profile?.imageUrl ?? ''} email={profile?.email} />
                 ) : (
                     <LogoMark className={cn('h-full w-full', { 'logo-answering': isAnswering })} />
                 )}
             </div>
             <div
                 className={cn(
-                    'flex min-w-0 max-w-[calc(100%-2.25rem)] flex-col space-y-2 text-sm mx-1.5 sm:mx-2 sm:max-w-[85%] sm:text-base',
+                    'flex min-w-0 flex-col space-y-2 text-sm sm:mx-2 sm:max-w-[85%] sm:text-base',
                     {
-                        'order-1 items-end': message.isUserMessage,
-                        'order-2 items-start': !message.isUserMessage,
+                        'order-1 max-w-[85%] items-end': message.isUserMessage,
+                        'order-2 max-w-full items-start': !message.isUserMessage,
                     }
                 )}>
                 <div
@@ -85,7 +104,12 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                                 !message.isUserMessage,
                         }
                     )}>
+                    {/* in the corner, with the first lines wrapping round it */}
+                    {exported?.text && !isAnswering ? (
+                        <CopyButton markdown={exported.text} className='float-right -mr-2 -mt-1 ml-1 sm:-mr-3' />
+                    ) : null}
                     {typeof message.text === 'string' ? (
+                        <div ref={questionRef} className={cn({ 'line-clamp-2': message.isUserMessage && !isQuestionOpen })}>
                         <ReactMarkdown
                             // also turns bare web addresses into links
                             remarkPlugins={[remarkGfm]}
@@ -103,17 +127,20 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                         >
                             {exported ? exported.text : message.text}
                         </ReactMarkdown>
+                        </div>
                     ) : (
                         message.text
                     )}
+                    {/* a short answer does not leave the copy button hanging over the lines below */}
+                    <div className='clear-both' />
                     {exported?.files.map((file, i) => (
                         // a block still open once the answer is complete is used as it is
                         <ExportButton key={i} file={{ ...file, isComplete: file.isComplete || !isAnswering }} isMultiFile={isMultiFile} />
                     ))}
                     {quoted ? <QuoteNote quotes={quoted.quotes} isMultiFile={isMultiFile} /> : null}
-                    {answer?.source ? <SourceNote {...answer.source} isMultiFile={isMultiFile} /> : null}
-                    {answer && message.retrieval ? (
-                        <MethodNote
+                    {answer ? (
+                        <AnswerNotes
+                            source={answer.source}
                             retrieval={message.retrieval}
                             isMultiFile={isMultiFile}
                             onAskAgain={isSending ? undefined : () => askAgain(message.id)}
@@ -128,7 +155,16 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(({ message, isNextMessa
                                     'text-blue-500 dark:text-blue-300': message.isUserMessage,
                                 }
                             )}>
-                            {exported?.text && !isAnswering ? <CopyButton markdown={exported.text} /> : null}
+                            {message.isUserMessage && (isQuestionLong || isQuestionOpen) ? (
+                                <button
+                                    type='button'
+                                    onClick={() => setIsQuestionOpen((open) => !open)}
+                                    aria-expanded={isQuestionOpen}
+                                    aria-label={isQuestionOpen ? 'Show less of the question' : 'Show all of the question'}
+                                    className='-m-1 rounded p-1 hover:bg-black/5 dark:hover:bg-white/10'>
+                                    <ChevronDown className={cn('h-4 w-4 transition-transform', { 'rotate-180': isQuestionOpen })} />
+                                </button>
+                            ) : null}
                             <span className='ml-auto'>
                                 {format(
                                     new Date(message.createdAt),
