@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkPhoto, fitWithin, MAX_PHOTO_BYTES, photoErrorMessage, pickUpload } from './photo'
+import { checkPhoto, fitWithin, MAX_PHOTO_BYTES, photoErrorMessage, pickUpload, storedPhotoKey } from './photo'
 
 const MB = 1024 * 1024
 const file = (type: string, size: number) => ({ type, size })
@@ -76,5 +76,21 @@ describe('photoErrorMessage', () => {
   it('never shows the service wording for anything else', () => {
     expect(photoErrorMessage('UploadThingError: INTERNAL_SERVER_ERROR')).toBe('Something went wrong. Please try again.')
     expect(photoErrorMessage(undefined)).toBe('Something went wrong. Please try again.')
+  })
+})
+
+describe('storedPhotoKey', () => {
+  it('finds the key of a photo uploaded here', () => {
+    expect(storedPhotoKey('https://abc123.ufs.sh/f/KEY_1.jpg')).toBe('KEY_1.jpg')
+    expect(storedPhotoKey('https://utfs.io/f/KEY_2')).toBe('KEY_2')
+  })
+
+  it('leaves alone a picture from elsewhere, an empty value and a broken address', () => {
+    expect(storedPhotoKey('https://lh3.googleusercontent.com/a/f/xyz')).toBeNull()
+    expect(storedPhotoKey('https://gravatar.com/avatar/abc')).toBeNull()
+    expect(storedPhotoKey('')).toBeNull()
+    expect(storedPhotoKey(null)).toBeNull()
+    expect(storedPhotoKey('not a url')).toBeNull()
+    expect(storedPhotoKey('https://abc.ufs.sh/f/')).toBeNull()
   })
 })

@@ -2,6 +2,7 @@ import { db } from '@/db'
 import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server'
 import { createUploadthing, type FileRouter } from "uploadthing/next"
 import { UploadThingError, UTApi } from "uploadthing/server"
+import { storedPhotoKey } from "@/lib/photo"
 
 
 import { FIRST_SLICE, REQUEST_BUDGET_MS } from '@/config/large-index'
@@ -245,7 +246,7 @@ export const ourFileRouter = {
       await db.user.update({ where, data: { imageUrl: file.ufsUrl } })
 
       // remove the replaced picture from storage
-      const oldKey = previous?.imageUrl?.split('/f/')[1]
+      const oldKey = storedPhotoKey(previous?.imageUrl)
       if (oldKey) {
         await new UTApi()
           .deleteFiles(oldKey)
