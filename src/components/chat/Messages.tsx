@@ -8,14 +8,34 @@ import SuggestedQuestions from "./SuggestedQuestions"
 import ClearChatButton from "./ClearChatButton"
 import JobMatchButton from "./JobMatchButton"
 import { useContext, useEffect, useRef } from "react"
+import { createPortal } from "react-dom"
 import { ChatContext } from "./ChatContext"
 import { useIntersection } from '@mantine/hooks'
 import type { ChatTarget } from "@/types/chat"
+import type { ExtendedMessage } from "@/types/message"
+import { ChatToolsSlot } from "./ChatToolsSlot"
+import ChatToolsMenu from "./ChatToolsMenu"
 
-const TOOL_BUTTON = 'flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow-sm backdrop-blur dark:border-zinc-700 dark:bg-zinc-900/90 dark:text-zinc-300'
+const TOOL_BUTTON = 'flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-600 shadow-md dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
 
 interface MessagesProps {
     target: ChatTarget
+}
+
+type Turn = { question?: ExtendedMessage; messages: ExtendedMessage[] }
+
+/**
+ * The messages, newest first, as turns: a question and what answered it, oldest first within the turn.
+ * Answers with no question before them, such as after one was deleted, make a turn of their own.
+ */
+const toTurns = (newestFirst: ExtendedMessage[]): Turn[] => {
+    const turns: Turn[] = []
+    for (const message of [...newestFirst].reverse()) {
+        const current = turns[turns.length - 1]
+        if (message.isUserMessage || !current) turns.push({ question: message.isUserMessage ? message : undefined, messages: [message] })
+        else current.messages.push(message)
+    }
+    return turns.reverse()
 }
 
 const Messages = ({ target }: MessagesProps) => {
@@ -42,12 +62,13 @@ const Messages = ({ target }: MessagesProps) => {
         text: <AnswerProgress />,
     }
 
-    const combinedMessages = [
+    const combinedMessages: ExtendedMessage[] = [
         ...(isAiThinking ? [loadingMessage] : []),
         ...(messages ?? []),
     ]
 
     const lastMessageRef = useRef<HTMLDivElement>(null)
+    const toolsSlot = useContext(ChatToolsSlot)
 
     const { ref, entry } = useIntersection({
         root: lastMessageRef.current,
@@ -69,38 +90,37 @@ const Messages = ({ target }: MessagesProps) => {
 
     return (
         <>
-        <div className='absolute right-3 top-2 z-10 flex gap-2'>
+        {/* on a computer the tools float at the top left of the chat; on smaller screens they are in the header's menu */}
+        <div className='absolute left-3 top-2 z-20 hidden gap-2 lg:flex'>
             {/* a resume is a single file */}
             {'fileId' in target ? <JobMatchButton fileId={target.fileId} className={`${TOOL_BUTTON} hover:text-blue-600 dark:hover:text-blue-400`} /> : null}
             {/* not while an answer is arriving, as it would be saved after the clearing */}
             {messages?.length && !isSending ? <ClearChatButton target={target} className={TOOL_BUTTON} /> : null}
         </div>
-        <div ref={listRef} className='flex max-h-[calc(100dvh-3.5rem-2.75rem-7rem)] sm:max-h-[calc(100dvh-3.5rem-2.75rem-5rem)] lg:max-h-[calc(100vh-3.5rem-5rem)] border-zinc-200 dark:border-zinc-800 flex-1 flex-col-reverse gap-3 p-2 sm:gap-4 sm:p-3 overflow-y-auto scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch'>
+        {toolsSlot ? createPortal(<ChatToolsMenu target={target} canClear={Boolean(messages?.length) && !isSending} />, toolsSlot) : null}
+        <div ref={listRef} className='flex min-h-0 flex-1 border-zinc-200 dark:border-zinc-800 flex-col-reverse gap-3 p-2 sm:gap-4 sm:p-3 lg:pt-12 overflow-y-auto scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden'>
+            {/* the end of the chat, kept clear of the question box floating over it */}
+            <div aria-hidden className='shrink-0' style={{ height: 'var(--chat-input-h, 0px)' }} />
             {combinedMessages && combinedMessages.length > 0 ? (
-                combinedMessages.map((message, i) => {
-                    const isNextMessageSamePerson = combinedMessages[i - 1]?.isUserMessage === combinedMessages[i]?.isUserMessage
-                    if (i === combinedMessages.length - 1) {
-                        return (
-                            <Message
-                                ref={ref}
-                                message={message}
-                                isNextMessageSamePerson={
-                                    isNextMessageSamePerson
-                                }
-                                key={message.id}
-                            />
-                        )
-                    } else
-                        return (
-                            <Message
-                                message={message}
-                                isNextMessageSamePerson={
-                                    isNextMessageSamePerson
-                                }
-                                key={message.id}
-                            />
-                        )
-                })
+                toTurns(combinedMessages).map((turn) => (
+                    // a turn keeps its question in view while its answer is read
+                    <div key={turn.messages[0]!.id} className='flex flex-col gap-3 sm:gap-4'>
+                        {turn.messages.map((message) => {
+                            const i = combinedMessages.indexOf(message)
+                            // the message drawn just below this one
+                            const isNextMessageSamePerson = combinedMessages[i - 1]?.isUserMessage === message.isUserMessage
+                            return (
+                                <Message
+                                    key={message.id}
+                                    // the oldest one loads the older messages when it is reached
+                                    ref={i === combinedMessages.length - 1 ? ref : undefined}
+                                    message={message}
+                                    isNextMessageSamePerson={isNextMessageSamePerson}
+                                />
+                            )
+                        })}
+                    </div>
+                ))
             ) : isLoading ? (<div className='w-full flex flex-col gap-2'>
                 <Skeleton className='h-16' />
                 <Skeleton className='h-16' />

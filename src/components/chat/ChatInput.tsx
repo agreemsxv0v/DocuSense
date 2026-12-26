@@ -47,8 +47,22 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
         afterSending()
     }
 
+    // the box floats over the end of the chat, which leaves this much room for it
+    const rootRef = useRef<HTMLDivElement>(null)
+    useEffect(() => {
+        const root = rootRef.current
+        const shell = root?.parentElement
+        if (!root || !shell) return
+        const observer = new ResizeObserver(() => shell.style.setProperty('--chat-input-h', `${root.offsetHeight}px`))
+        observer.observe(root)
+        return () => observer.disconnect()
+    }, [])
+
     return (
-        <div className='absolute bottom-0 left-0 w-full'>
+        <div
+            ref={rootRef}
+            // see-through above the box, solid below it, so no text shows under the box
+            className='absolute inset-x-0 bottom-0 z-10 bg-gradient-to-b from-transparent from-50% to-zinc-50 to-50% dark:to-zinc-950'>
             {usage.dialog}
             {/* ready for Enter on a computer; on a phone the keyboard stays shut */}
             <VoicePanel
@@ -59,7 +73,7 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
             />
             <div className='mx-2 flex flex-row gap-3 md:mx-4 md:last:mb-3'>
                 <div className='relative flex h-full min-w-0 flex-1 items-stretch md:flex-col'>
-                    <div className='relative flex flex-col w-full flex-grow py-3'>
+                    <div className='relative flex flex-col w-full flex-grow py-2 sm:py-3'>
                         {isQueued ? (
                             <p role='status' className='mb-1 text-xs text-blue-600 dark:text-blue-400'>
                                 Your question will be sent as soon as the file is ready.

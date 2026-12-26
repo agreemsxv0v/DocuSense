@@ -6,7 +6,7 @@ import { useToast } from '../ui/use-toast'
 import { toPlainText } from '@/lib/plain-text'
 
 /** Copies an answer, ready to paste into a message or an email. */
-const CopyButton = ({ markdown }: { markdown: string }) => {
+const CopyButton = ({ markdown, className = '' }: { markdown: string; className?: string }) => {
     const [isCopied, setIsCopied] = useState(false)
     const { toast } = useToast()
 
@@ -25,9 +25,10 @@ const CopyButton = ({ markdown }: { markdown: string }) => {
         <button
             type='button'
             onClick={copy}
-            className='-ml-1 flex items-center gap-1 rounded px-1 py-0.5 hover:bg-black/5 dark:hover:bg-white/10'>
-            {isCopied ? <Check className='h-3.5 w-3.5' /> : <Copy className='h-3.5 w-3.5' />}
-            {isCopied ? 'Copied' : 'Copy'}
+            aria-label={isCopied ? 'Copied' : 'Copy the answer'}
+            title={isCopied ? 'Copied' : 'Copy'}
+            className={`flex items-center justify-center rounded-md p-1.5 text-zinc-500 hover:bg-black/5 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-zinc-100 ${className}`}>
+            {isCopied ? <Check className='h-4 w-4 text-green-600 dark:text-green-400' /> : <Copy className='h-4 w-4' />}
         </button>
     )
 }
