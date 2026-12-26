@@ -89,7 +89,8 @@ const Messages = ({ target }: MessagesProps) => {
     }, [entry, fetchNextPage])
 
     return (
-        <>
+        // the tools are placed in here, so a notice above the chat never has them over it
+        <div className='relative flex min-h-0 flex-1 flex-col'>
         {/* on a computer the tools float at the top left of the chat; on smaller screens they are in the header's menu */}
         <div className='absolute left-3 top-2 z-20 hidden gap-2 lg:flex'>
             {/* a resume is a single file */}
@@ -139,7 +140,7 @@ const Messages = ({ target }: MessagesProps) => {
                 </div>
             )}
         </div>
-        </>
+        </div>
     )
 
 
