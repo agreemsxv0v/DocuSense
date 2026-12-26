@@ -235,7 +235,7 @@ const NewChat = ({ isSignedIn, recent }: Props) => {
                         {!isSignedIn && (
                             <p className='mt-4 text-sm text-zinc-600 dark:text-zinc-400'>
                                 It is free.{' '}
-                                <button type='button' onClick={signIn} className='font-medium text-blue-600 underline dark:text-blue-400'>
+                                <button type='button' onClick={signIn} className='-mx-1 -my-2.5 px-1 py-2.5 font-medium text-blue-600 underline dark:text-blue-400'>
                                     Sign in
                                 </button>{' '}
                                 to add your file.
