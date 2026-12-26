@@ -41,14 +41,16 @@ const PreparingNotice = ({ done, total }: { done?: number | null; total?: number
     return (
         <div
             role="status"
-            className="mx-4 mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200">
+            className="mx-2 mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200 sm:mx-4 sm:mt-3 sm:py-2 sm:text-sm">
             <p className="flex items-start gap-2">
-                <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                <Info className="mt-px h-3.5 w-3.5 shrink-0 sm:mt-0.5 sm:h-4 sm:w-4" />
                 <span>
                     {hasProgress
-                        ? `Preparing this file for search: ${done} of ${total} parts. `
+                        ? `Preparing for search: ${done} of ${total} parts. `
                         : "Preparing this file for search. "}
-                    You can ask now: answers use the ready parts and say so. It carries on while this page is open.
+                    {/* a phone has room for the gist; each answer says when it used only part of the file */}
+                    <span className="sm:hidden">You can ask now.</span>
+                    <span className="hidden sm:inline">You can ask now: answers use the ready parts and say so. It carries on while this page is open.</span>
                 </span>
             </p>
             {hasProgress ? (
@@ -57,7 +59,7 @@ const PreparingNotice = ({ done, total }: { done?: number | null; total?: number
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={percent}
-                    className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-amber-200 dark:bg-amber-900">
+                    className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-amber-200 dark:bg-amber-900 sm:mt-2 sm:h-1.5">
                     <div className="h-full rounded-full bg-amber-500 transition-all" style={{ width: `${percent}%` }} />
                 </div>
             ) : null}

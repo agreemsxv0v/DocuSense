@@ -186,7 +186,7 @@ describe('POST /api/message', () => {
   it('answers a greeting at once, without asking Gemini', async () => {
     const list = await events(await ask({ fileId: 'f1', message: 'hii' }))
 
-    expect(list).toEqual([{ text: "Hi! I'm DocuSense, and I've read your document. What would you like to know?" }])
+    expect(list).toEqual([{ text: "Hi! I'm DocuSense. What would you like to know about your document?" }])
     expect(m.streamChat).not.toHaveBeenCalled()
     expect(m.getContext).not.toHaveBeenCalled()
     expect(m.createMessage).toHaveBeenCalledTimes(2)
