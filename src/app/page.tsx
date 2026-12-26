@@ -107,7 +107,7 @@ const Home = async () => {
 
       {/* Feature section */}
 
-      <div className='mx-auto mb-32 mt-32 max-w-5xl sm:mt-56'>
+      <div className='mx-auto mt-32 max-w-5xl sm:mt-56'>
         <div className='mb-12 px-6 lg:px-8'>
           <div className='mx-auto max-w-2xl sm:text-center'>
             <h2 className='mt-2 font-bold text-4xl text-gray-900 dark:text-zinc-100 sm:text-5xl'>
@@ -187,7 +187,8 @@ const Home = async () => {
           </div>
         </div>
 
-        <footer className='mx-auto mt-16 flex max-w-6xl flex-wrap items-center justify-center gap-x-6 px-6 pb-10 text-sm text-zinc-500 lg:px-8'>
+        {/* the end of the page: no room left under it */}
+        <footer className='mx-auto mt-10 flex max-w-6xl flex-wrap items-center justify-center gap-x-6 px-6 pb-4 text-sm text-zinc-500 sm:mt-16 sm:pb-8 lg:px-8'>
           <Link href='/about' className='py-3 hover:text-foreground'>
             Behind DocuSense
           </Link>
