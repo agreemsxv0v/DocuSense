@@ -18,7 +18,8 @@ export const viewport = {
 
 export const metadata = constructMetadata()
 
-const themeScript = `try { if (localStorage.getItem('theme') === 'light') document.documentElement.classList.remove('dark') } catch {}`
+// the browser's own bar is coloured to match the page
+const themeScript = `try { if (localStorage.getItem('theme') === 'light') { document.documentElement.classList.remove('dark'); document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#ffffff') } } catch {}`
 
 export default function RootLayout({
   children,

@@ -7,6 +7,8 @@ const ThemeToggle = () => {
     const toggle = () => {
         const isDark = document.documentElement.classList.toggle('dark')
         localStorage.setItem('theme', isDark ? 'dark' : 'light')
+        // the browser's own bar follows
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#0a0a0a' : '#ffffff')
     }
 
     return (

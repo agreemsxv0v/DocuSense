@@ -36,7 +36,8 @@ const Navbar = async () => {
 
                         {user ? null : <MobileNav />}
 
-                        <div className={`items-center space-x-4 sm:flex ${user ? 'flex' : 'hidden'}`}>
+                        {/* a visitor's five links only fit on a wide screen; narrower ones have the menu */}
+                        <div className={`items-center space-x-4 ${user ? 'flex' : 'hidden lg:flex'}`}>
                             {!user ? (
                                 <>
                                     <Link
