@@ -14,6 +14,7 @@ import { PLANS } from '@/config/stripe'
 import { SUBSCRIPTIONS_ENABLED } from '@/config/features'
 import { absoluteUrl } from "@/lib/utils";
 import { deleteStoredCopies } from "@/lib/cleanup";
+import { STOPPED } from "@/lib/unanswered";
 import { failStuckFiles } from "@/lib/stuck-files";
 import { downloadDocuments, isAiConfigured } from "@/lib/indexing";
 import { suggestQuestions } from "@/lib/suggestions";
@@ -57,6 +58,17 @@ export const appRouter = router({
       imageUrl: String(account?.imageUrl ?? ctx.user.picture ?? ''),
     }
   }),
+
+  // Stop was pressed: an answer still being written for this question is not saved
+  stopAnswer: privateProcedure
+    .input(z.object({ questionId: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      await db.message.updateMany({
+        where: { id: input.questionId, userId: ctx.userId, isUserMessage: true },
+        data: { retrieval: STOPPED },
+      })
+      return { stopped: true }
+    }),
 
   authCallback: publicProcedure.query(async() => {
     const { getUser } = getKindeServerSession()

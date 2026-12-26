@@ -13,7 +13,8 @@ const StepList = ({
 }) => (
     <ol role='status' className={cn('flex flex-col gap-1.5 text-left text-sm', className)}>
         {steps.map((step, i) => (
-            <li key={step} className='flex items-center gap-2'>
+            // by place, as a label may change while it is shown (a clock)
+            <li key={i} className='flex items-center gap-2'>
                 {i < current ? (
                     <Check className='h-4 w-4 shrink-0 text-green-500' />
                 ) : i === current ? (
