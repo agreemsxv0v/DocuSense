@@ -356,7 +356,7 @@ export const getContext = async (
   const allDocuments = loaded.flatMap(({ documents }) => documents)
   // too big to read whole, so even a follow-up has to be searched for
   if (!fitsInOneRequest(allDocuments)) {
-    return bestParts(false, await searchQuestion(question, history), question)
+    return { ...(await bestParts(false, await searchQuestion(question, history), question)), isTooLarge: true }
   }
 
   const length = textLength(allDocuments)

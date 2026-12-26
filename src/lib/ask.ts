@@ -57,12 +57,14 @@ export const notReadyAnswer = (partial: Partial[]) => {
   return `This file is still being prepared for search (${list}), and nothing in the parts that are ready matches your question. I can't say whether the answer is in it yet, so I won't guess. It keeps preparing while this page is open: please ask again in a few minutes.`
 }
 
-const contentLabel = (context: { isComplete: boolean; partial: Partial[] }) => {
+const contentLabel = (context: { isComplete: boolean; partial: Partial[]; isTooLarge?: boolean }) => {
   if (context.partial.length) {
     const list = context.partial.map((p) => `${p.done} of ${p.total} parts of "${p.name}"`).join(', ')
     return `PARTIAL SEARCH (only ${list} are prepared for search; the passages below are the best from those and from a search of all of the words)`
   }
-  return context.isComplete ? 'FULL CONTENT' : 'ONLY SOME PARTS'
+  if (context.isComplete) return 'FULL CONTENT'
+  // asking for the whole document cannot help with a file that is never sent whole
+  return context.isTooLarge ? 'LARGE FILE, ONLY SOME PARTS' : 'ONLY SOME PARTS'
 }
 
 // said after the message, so it is read with it
