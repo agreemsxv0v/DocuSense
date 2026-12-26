@@ -13,7 +13,7 @@ export const profileLinks = (resume = process.env.NEXT_PUBLIC_RESUME_URL) => {
 
 export const CREATOR = {
   name: 'Agreem Saini',
-  title: 'Associate Software Engineer',
+  title: 'Software Engineer',
   intro:
     'Backend engineer focused on retrieval and distributed systems. DocuSense is a document question-answering system I designed and built end to end: search that finds the right passage, and answers you can check against the file.',
 }
