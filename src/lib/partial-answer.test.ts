@@ -3,13 +3,14 @@
 
 import { describe, expect, it, vi } from 'vitest'
 
-const m = vi.hoisted(() => ({ context: undefined as unknown, streamed: 0 }))
+const m = vi.hoisted(() => ({ context: undefined as unknown, streamed: 0, request: undefined as unknown }))
 vi.mock('./indexing', () => ({ getContext: async () => m.context }))
 vi.mock('./gemini', () => ({
   GeminiError: class extends Error {},
   TIMEOUT_STATUS: 408,
-  streamChat: async () => {
+  streamChat: async (request: unknown) => {
     m.streamed++
+    m.request = request
     return new ReadableStream()
   },
 }))
@@ -87,5 +88,18 @@ describe('answers made while the file is partly prepared', () => {
     await askAboutFiles({ files: [file], message: 'q', onMethod })
     expect(m.streamed).toBe(1)
     expect(onMethod.mock.calls[0]![0]).toContain(';partial=60/450')
+  })
+
+  it('tells the model when a fully prepared file is too large to read whole', async () => {
+    const found = [{ page: 3, text: 'x', meaning: true, keyword: false, strength: 1 }]
+    m.context = context({ parts: 1, found, text: 'a passage', partial: [], isTooLarge: true })
+    await askAboutFiles({ files: [file], message: 'Give me a summary in 5000 words' })
+    expect(JSON.stringify(m.request)).toContain('LARGE FILE, ONLY SOME PARTS OF')
+
+    m.context = context({ parts: 1, found, text: 'a passage', partial: [] })
+    await askAboutFiles({ files: [file], message: 'Give me a summary in 5000 words' })
+    const sent = JSON.stringify(m.request)
+    expect(sent).toContain('ONLY SOME PARTS OF')
+    expect(sent).not.toContain('LARGE FILE, ONLY SOME PARTS OF')
   })
 })

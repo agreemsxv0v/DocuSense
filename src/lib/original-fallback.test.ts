@@ -140,6 +140,8 @@ describe('a file that is completely prepared', () => {
     expect(context.partial).toEqual([])
     expect(context.isComplete).toBe(false)
     expect(context.found.length).toBeGreaterThan(0)
+    // too large to send whole, so asking for the whole document cannot help
+    expect(context).toMatchObject({ isTooLarge: true })
     expect(lastLog().files[0]).toMatchObject({ done: null, fallbackRan: false, fallbackHits: 0 })
     expect(lastLog()).toMatchObject({ notReady: false })
   })
