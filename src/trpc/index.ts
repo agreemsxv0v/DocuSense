@@ -23,6 +23,8 @@ import { today } from "@/lib/ask";
 import { GeminiError } from "@/lib/gemini";
 import { limitMessage } from '@/lib/limit-message'
 import { todaysUsage } from '@/lib/usage'
+import { storedPhotoKey } from "@/lib/photo";
+import { UTApi } from "uploadthing/server";
 import { MAX_JOB_LENGTH, MIN_JOB_LENGTH } from "@/config/job-match";
 import { MAX_CHAT_FILES, MIN_CHAT_FILES } from "@/config/chat";
 
@@ -48,6 +50,23 @@ type NameFilter = {
 export const appRouter = router({
   // what has been used of Gemini's free limit today
   getUsage: privateProcedure.query(() => todaysUsage()),
+  // back to the letter: an empty value, not null, which would bring back the sign-in account's picture
+  removePhoto: privateProcedure.mutation(async ({ ctx }) => {
+    const where = { id: ctx.userId }
+    const previous = await db.user.findUnique({ where })
+    if (!previous) throw new TRPCError({ code: 'NOT_FOUND' })
+    await db.user.update({ where, data: { imageUrl: '' } })
+
+    // after the change, so a failed delete never leaves the profile pointing at nothing
+    const key = storedPhotoKey(previous.imageUrl)
+    if (key) {
+      await new UTApi()
+        .deleteFiles(key)
+        .catch((error) => console.error('Could not delete the removed photo', error))
+    }
+    return { removed: true }
+  }),
+
   // who is signed in, for showing their picture in the chat
   getProfile: privateProcedure.query(async ({ ctx }) => {
     const account = await db.user.findUnique({ where: { id: ctx.userId } })

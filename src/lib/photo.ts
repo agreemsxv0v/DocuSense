@@ -45,3 +45,19 @@ export const photoErrorMessage = (message = '') => {
   if (/fetch|network|offline|timed? ?out/.test(text)) return 'No connection to the server. Check your internet and try again.'
   return 'Something went wrong. Please try again.'
 }
+
+/**
+ * The storage key of a photo uploaded here, or null for anything else, such as the
+ * picture of a Google account, which is not ours to delete.
+ */
+export const storedPhotoKey = (url: string | null | undefined) => {
+  if (!url) return null
+  try {
+    const { hostname, pathname } = new URL(url)
+    if (hostname !== 'utfs.io' && !hostname.endsWith('.ufs.sh')) return null
+    const key = pathname.split('/f/')[1]
+    return key ? decodeURIComponent(key) : null
+  } catch {
+    return null
+  }
+}

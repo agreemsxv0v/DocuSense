@@ -9,6 +9,7 @@ import {
 import { Button } from './ui/button'
 import UserAvatar from './UserAvatar'
 import ChangePhotoItem from './ChangePhotoItem'
+import RemovePhotoItem, { RemovePhotoProvider } from './RemovePhotoItem'
 import Link from 'next/link'
 import { Heart } from 'lucide-react'
 
@@ -26,6 +27,7 @@ const UserAccountNav = async ({
     const subscriptionPlan = await getUserSubscriptionPlan()
 
     return (
+        <RemovePhotoProvider>
         <DropdownMenu>
             <DropdownMenuTrigger
                 asChild
@@ -59,6 +61,7 @@ const UserAccountNav = async ({
                 </DropdownMenuItem>
 
                 <ChangePhotoItem />
+                {imageUrl ? <RemovePhotoItem /> : null}
 
                 <DropdownMenuSeparator />
 
@@ -88,6 +91,7 @@ const UserAccountNav = async ({
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
+        </RemovePhotoProvider>
     )
 }
 
