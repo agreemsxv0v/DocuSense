@@ -99,6 +99,26 @@ describe('onUploadComplete', () => {
     })
   })
 
+  it('saves the fingerprint of the bytes that arrived, so the same file is found next time', async () => {
+    m.loadDocuments.mockResolvedValue([{ pageContent: 'short' }])
+    m.indexingPlan.mockReturnValue('none')
+    await run()
+    // SHA-256 of "x", the bytes the download gives in these tests
+    expect(m.updateMany).toHaveBeenCalledWith({
+      where: { id: 'f1' },
+      data: { contentHash: '2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881' },
+    })
+  })
+
+  it('still reads the file when the fingerprint cannot be saved', async () => {
+    m.loadDocuments.mockResolvedValue([{ pageContent: 'short' }])
+    m.indexingPlan.mockReturnValue('none')
+    m.updateMany.mockRejectedValue(new Error('column contentHash does not exist'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await run()
+    expect(m.calls).toContain('status:SUCCESS')
+  })
+
   it('makes a short file usable and does not index it', async () => {
     m.loadDocuments.mockResolvedValue(text(5_000))
     m.indexingPlan.mockReturnValue('none')

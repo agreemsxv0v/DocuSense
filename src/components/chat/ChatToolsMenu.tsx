@@ -12,19 +12,21 @@ import {
 } from '../ui/dropdown-menu'
 import ClearChatButton from './ClearChatButton'
 import JobMatchButton from './JobMatchButton'
+import { DeleteFileChatDialog, FileChatItems, type FileChats } from './FileChats'
+import { DropdownMenuSeparator } from '../ui/dropdown-menu'
 
 /** The chat's tools behind one "more" button, for a phone or tablet. */
-const ChatToolsMenu = ({ target, canClear }: { target: ChatTarget; canClear: boolean }) => {
+const ChatToolsMenu = ({ target, canClear, fileChats }: { target: ChatTarget; canClear: boolean; fileChats?: FileChats | null }) => {
     const fileId = 'fileId' in target ? target.fileId : undefined
     // a resume is a single file; asked once, as the button on a computer does
     const { data: isResume } = trpc.isResume.useQuery(
         { fileId: fileId ?? '' },
         { enabled: Boolean(fileId), staleTime: Infinity, cacheTime: Infinity, refetchOnWindowFocus: false }
     )
-    const [dialog, setDialog] = useState<'job' | 'clear' | null>(null)
+    const [dialog, setDialog] = useState<'job' | 'clear' | 'deleteChat' | null>(null)
     const canMatch = Boolean(fileId && isResume)
 
-    if (!canMatch && !canClear && !dialog) return null
+    if (!canMatch && !canClear && !fileChats && !dialog) return null
 
     return (
         <>
@@ -36,7 +38,13 @@ const ChatToolsMenu = ({ target, canClear }: { target: ChatTarget; canClear: boo
                     className='flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-zinc-600 hover:bg-zinc-100 focus-visible:outline-blue-500 dark:text-zinc-300 dark:hover:bg-zinc-800'>
                     <MoreHorizontal className='h-5 w-5' />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align='end' className='min-w-[11rem]'>
+                <DropdownMenuContent align='end' className='min-w-[13rem]'>
+                    {fileChats ? (
+                        <>
+                            <FileChatItems chats={fileChats} onDelete={() => setDialog('deleteChat')} />
+                            {canMatch || canClear ? <DropdownMenuSeparator /> : null}
+                        </>
+                    ) : null}
                     {canMatch ? (
                         <DropdownMenuItem className='py-2.5' onSelect={() => setDialog('job')}>
                             <Briefcase className='mr-2 h-4 w-4' />
@@ -58,6 +66,9 @@ const ChatToolsMenu = ({ target, canClear }: { target: ChatTarget; canClear: boo
                 <JobMatchButton fileId={fileId} open={dialog === 'job'} onOpenChange={(open) => setDialog(open ? 'job' : null)} />
             ) : null}
             <ClearChatButton target={target} open={dialog === 'clear'} onOpenChange={(open) => setDialog(open ? 'clear' : null)} />
+            {fileChats ? (
+                <DeleteFileChatDialog chats={fileChats} open={dialog === 'deleteChat'} onOpenChange={(open) => setDialog(open ? 'deleteChat' : null)} />
+            ) : null}
         </>
     )
 }

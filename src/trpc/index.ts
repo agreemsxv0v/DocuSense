@@ -165,16 +165,96 @@ export const appRouter = router({
       })
     }),
 
-  getChats: privateProcedure.query(({ ctx }) =>
-    db.chat.findMany({
-      where: { userId: ctx.userId },
-      orderBy: { createdAt: 'desc' },
-      include: {
-        files: { select: { name: true } },
-        _count: { select: { messages: true } },
-      },
-    })
+  // chats about several files; further chats about one file are listed with that file
+  getChats: privateProcedure.query(async ({ ctx }) =>
+    (
+      await db.chat.findMany({
+        where: { userId: ctx.userId },
+        orderBy: { createdAt: 'desc' },
+        include: {
+          files: { select: { name: true } },
+          _count: { select: { messages: true } },
+        },
+      })
+    ).filter((chat) => chat.files.length >= MIN_CHAT_FILES)
   ),
+
+  // a file of the user's with exactly these bytes, so it need not be uploaded again
+  findDuplicate: privateProcedure
+    .input(z.object({ hash: z.string().regex(/^[0-9a-f]{64}$/) }))
+    .mutation(async ({ ctx, input }) => {
+      try {
+        return await db.file.findFirst({
+          // a failed one is uploaded again, as that is how to try once more
+          where: { userId: ctx.userId, contentHash: input.hash, uploadStatus: { not: 'FAILED' } },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, name: true, createdAt: true, uploadStatus: true },
+        })
+      } catch (error) {
+        // never a reason not to upload, as before the fingerprint was saved
+        console.error('Could not look for the same file', error)
+        return null
+      }
+    }),
+
+  // the chats about one file: its own first, then the further ones, oldest first
+  getFileChats: privateProcedure
+    .input(z.union([z.object({ fileId: z.string().min(1) }), z.object({ chatId: z.string().min(1) })]))
+    .query(async ({ ctx, input }) => {
+      let fileId: string
+      if ('chatId' in input) {
+        const chat = await db.chat.findFirst({
+          where: { id: input.chatId, userId: ctx.userId },
+          select: { files: { select: { id: true } } },
+        })
+        // a chat about several files has no others to switch to
+        if (chat?.files.length !== 1) return null
+        fileId = chat.files[0]!.id
+      } else {
+        fileId = input.fileId
+      }
+
+      const file = await db.file.findFirst({
+        where: { id: fileId, userId: ctx.userId },
+        select: { id: true, uploadStatus: true, _count: { select: { messages: true } } },
+      })
+      if (!file) return null
+
+      const others = (
+        await db.chat.findMany({
+          where: { userId: ctx.userId, files: { some: { id: fileId } } },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, files: { select: { id: true } }, _count: { select: { messages: true } } },
+        })
+      ).filter((chat) => chat.files.length === 1)
+
+      return {
+        fileId,
+        isReady: file.uploadStatus === 'SUCCESS',
+        chats: [
+          { chatId: null, messages: file._count.messages },
+          ...others.map((chat) => ({ chatId: chat.id, messages: chat._count.messages })),
+        ],
+      }
+    }),
+
+  // another chat about one file, which is stored only once
+  createFileChat: privateProcedure
+    .input(z.object({ fileId: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const file = await db.file.findFirst({
+        where: { id: input.fileId, userId: ctx.userId },
+        select: { id: true, uploadStatus: true },
+      })
+      if (!file) throw new TRPCError({ code: 'NOT_FOUND' })
+      if (file.uploadStatus !== 'SUCCESS') {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'This file is still being prepared. Start a new chat once it is ready.' })
+      }
+      return db.chat.create({
+        data: { userId: ctx.userId, files: { connect: { id: file.id } } },
+        select: { id: true },
+      })
+    }),
 
   // removes the messages of one conversation; the files stay
   clearMessages: privateProcedure

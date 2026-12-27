@@ -10,16 +10,23 @@ import { Progress } from "./ui/progress";
 import StepList from "./StepList";
 import { FILE_ACCEPT } from "@/lib/documents";
 import { useFileUpload } from "./useFileUpload";
+import DuplicateFileDialog from "./DuplicateFileDialog";
 import { useRouter } from "next/navigation";
 
 const UploadDropzone = () => {
 
     const router = useRouter()
 
-    const { upload, explainRejection, isUploading, progress, step, maxSizeMB, dropzoneOptions } =
-        useFileUpload((file) => router.push(`/dashboard/${file.id}`))
+    const { upload, explainRejection, isUploading, progress, step, maxSizeMB, dropzoneOptions, duplicateChoice } =
+        useFileUpload(
+            (file) => router.push(`/dashboard/${file.id}`),
+            (chat) => router.push(`/dashboard/chat/${chat.id}`),
+        )
 
     return (
+        <>
+        {/* outside the drop area, whose keys would otherwise open the file window */}
+        <DuplicateFileDialog {...duplicateChoice} />
         <Dropzone
             {...dropzoneOptions}
             // the label below already opens the file picker; opening it a second time
@@ -81,6 +88,7 @@ const UploadDropzone = () => {
                 </div>
             )}
         </Dropzone>
+        </>
     )
 }
 

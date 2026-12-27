@@ -53,8 +53,10 @@ model File {
   chunksDone      Int?
   indexLeaseOwner String?
   indexLeaseUntil DateTime?
+  // SHA-256 of the uploaded bytes, so the same file uploaded again is found instead of stored twice
+  contentHash String?
   messages Message[]
-  // chats that cover this file together with others
+  // chats that cover this file together with others, and further chats about this file alone
   chats    Chat[]
 
   createdAt DateTime @default(now())
@@ -63,6 +65,7 @@ model File {
   userId    String?
 
   @@index([userId])
+  @@index([userId, contentHash])
 }
 
 model Message {

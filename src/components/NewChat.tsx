@@ -18,6 +18,7 @@ import { Button } from './ui/button'
 import { Progress } from './ui/progress'
 import { Textarea } from './ui/textarea'
 import { useFileUpload } from './useFileUpload'
+import DuplicateFileDialog from './DuplicateFileDialog'
 import { useModelChoice } from './useModelChoice'
 import { useTallBox } from './useTallBox'
 
@@ -39,25 +40,29 @@ const NewChat = ({ isSignedIn, recent }: Props) => {
     const { isTall, onHeightChange } = useTallBox(question)
     const usage = useUsageCommand(question, () => setQuestion(''))
     /** set once the file is saved */
-    const [fileId, setFileId] = useState<string | null>(null)
+    // where the chat opens: the file's own chat, or another chat about a file the user already had
+    const [opened, setOpened] = useState<{ href: string; questionFor: string } | null>(null)
     /** send was pressed: the chat opens as soon as the file is saved */
     const [wantsChat, setWantsChat] = useState(false)
 
-    const { upload, reset, explainRejection, isUploading, progress, step, maxSizeMB, dropzoneOptions } =
-        useFileUpload(({ id }) => setFileId(id))
+    const { upload, reset, explainRejection, isUploading, progress, step, maxSizeMB, dropzoneOptions, duplicateChoice } =
+        useFileUpload(
+            ({ id }) => setOpened({ href: `/dashboard/${id}`, questionFor: id }),
+            ({ id }) => setOpened({ href: `/dashboard/chat/${id}`, questionFor: id }),
+        )
 
-    const isBusy = isUploading && !fileId
+    const isBusy = isUploading && !opened
 
     // fetched ahead, so pressing send changes the page at once
     useEffect(() => {
-        if (fileId) router.prefetch(`/dashboard/${fileId}`)
-    }, [fileId, router])
+        if (opened) router.prefetch(opened.href)
+    }, [opened, router])
 
     useEffect(() => {
-        if (!wantsChat || !fileId) return
-        if (question.trim()) saveQuestion(fileId, question.trim())
-        router.push(`/dashboard/${fileId}`)
-    }, [wantsChat, fileId, question, router])
+        if (!wantsChat || !opened) return
+        if (question.trim()) saveQuestion(opened.questionFor, question.trim())
+        router.push(opened.href)
+    }, [wantsChat, opened, question, router])
 
     // a failed upload must not leave the page waiting to open it
     useEffect(() => {
@@ -66,14 +71,14 @@ const NewChat = ({ isSignedIn, recent }: Props) => {
 
     const choose = (chosen: File) => {
         reset()
-        setFileId(null)
+        setOpened(null)
         setFile(chosen)
         upload(chosen)
     }
 
     const remove = () => {
         reset()
-        setFileId(null)
+        setOpened(null)
         setFile(null)
     }
 
@@ -84,6 +89,9 @@ const NewChat = ({ isSignedIn, recent }: Props) => {
     }
 
     return (
+        <>
+        {/* outside the drop area, whose keys would otherwise open the file window */}
+        <DuplicateFileDialog {...duplicateChoice} />
         <Dropzone
             {...dropzoneOptions}
             disabled={isBusy || !isSignedIn}
@@ -106,7 +114,7 @@ const NewChat = ({ isSignedIn, recent }: Props) => {
                     // or words still arriving would change the question
                     voice.cancel()
                     // the last try failed
-                    if (!fileId && !isUploading) upload(file)
+                    if (!opened && !isUploading && !duplicateChoice.duplicate) upload(file)
                     setWantsChat(true)
                 }
 
@@ -134,7 +142,7 @@ const NewChat = ({ isSignedIn, recent }: Props) => {
                                 <div className='mx-1 mb-1 flex w-fit max-w-full items-center gap-2 rounded-2xl bg-zinc-100 py-1.5 pl-1.5 pr-2 dark:bg-zinc-800'>
                                     <FileIcon name={file.name} />
                                     <span className='min-w-0 truncate text-sm'>{file.name}</span>
-                                    {fileId && (
+                                    {opened && (
                                         <CheckCircle2 aria-label='uploaded' className='h-4 w-4 shrink-0 text-green-500' />
                                     )}
                                     {!isBusy && !wantsChat && (
@@ -268,6 +276,7 @@ const NewChat = ({ isSignedIn, recent }: Props) => {
                 )
             }}
         </Dropzone>
+        </>
     )
 }
 

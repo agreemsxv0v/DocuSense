@@ -3,6 +3,7 @@ import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server'
 import { createUploadthing, type FileRouter } from "uploadthing/next"
 import { UploadThingError } from "uploadthing/server"
 import { countUpload, deletePhoto, openStored } from "@/lib/storage"
+import { hashBytes } from "@/lib/content-hash"
 
 
 import { FIRST_SLICE, REQUEST_BUDGET_MS } from '@/config/large-index'
@@ -95,6 +96,11 @@ export const processUpload = async (file: { userId: string; key: string; name: s
 
         const blob = await response.blob()
         const extension = getExtension(file.name)!
+
+        // from the bytes that arrived, so the same file uploaded again is found; never a reason to fail
+        await hashBytes(await blob.arrayBuffer())
+          .then((contentHash) => db.file.updateMany({ where: { id: createdFile.id }, data: { contentHash } }))
+          .catch((error) => console.error('Could not save the file fingerprint', error))
 
         // the size the browser reported can be wrong, so the real one is checked, for every type
         if (blob.size > MAX_UPLOAD_BYTES) {
