@@ -14,6 +14,7 @@ import { fillRows, hasRowsRequest, ROWS_INSTRUCTION } from './table-rows'
 import { splitQuotes, verifyQuotes, withoutQuotesIfNotFound } from './quotes'
 import { removeCitations } from './citations'
 import type { ChatStep } from '@/types/chat'
+import { openStored } from '@/lib/storage'
 
 type StoredFile = { id: string; name: string; url: string; extractedText?: string | null }
 type Message = { text: string; isUserMessage: boolean }
@@ -77,7 +78,7 @@ const isSpreadsheet = (file: StoredFile) => /\.(csv|xlsx)$/i.test(file.name)
 const loadSpreadsheets = (files: StoredFile[]) =>
   Promise.all(
     files.filter(isSpreadsheet).map(async (file) => {
-      const response = await fetch(file.url)
+      const response = await openStored(file)
       if (!response.ok) throw new Error(`Download failed (${response.status})`)
       const extension = getExtension(file.name) as 'csv' | 'xlsx'
       return { name: file.name, sheets: await readSheets(await response.blob(), extension) }

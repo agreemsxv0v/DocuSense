@@ -24,8 +24,7 @@ import { today } from "@/lib/ask";
 import { GeminiError } from "@/lib/gemini";
 import { limitMessage } from '@/lib/limit-message'
 import { todaysUsage } from '@/lib/usage'
-import { storedPhotoKey } from "@/lib/photo";
-import { UTApi } from "uploadthing/server";
+import { deletePhoto } from "@/lib/storage";
 import { MAX_JOB_LENGTH, MIN_JOB_LENGTH } from "@/config/job-match";
 import { MAX_CHAT_FILES, MIN_CHAT_FILES } from "@/config/chat";
 
@@ -59,12 +58,7 @@ export const appRouter = router({
     await db.user.update({ where, data: { imageUrl: '' } })
 
     // after the change, so a failed delete never leaves the profile pointing at nothing
-    const key = storedPhotoKey(previous.imageUrl)
-    if (key) {
-      await new UTApi()
-        .deleteFiles(key)
-        .catch((error) => console.error('Could not delete the removed photo', error))
-    }
+    await deletePhoto(previous.imageUrl)
     return { removed: true }
   }),
 

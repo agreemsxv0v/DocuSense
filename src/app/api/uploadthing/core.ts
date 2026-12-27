@@ -1,8 +1,8 @@
 import { db } from '@/db'
 import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server'
 import { createUploadthing, type FileRouter } from "uploadthing/next"
-import { UploadThingError, UTApi } from "uploadthing/server"
-import { storedPhotoKey } from "@/lib/photo"
+import { UploadThingError } from "uploadthing/server"
+import { countUpload, deletePhoto, openStored } from "@/lib/storage"
 
 
 import { FIRST_SLICE, REQUEST_BUDGET_MS } from '@/config/large-index'
@@ -58,8 +58,18 @@ export const onUploadComplete = async ({
     key: string
     name: string
     ufsUrl: string
+    size?: number
   }
   }) => {
+  countUpload(file.size ?? 0)
+  await processUpload({ userId: metadata.userId, key: file.key, name: file.name, url: file.ufsUrl })
+}
+
+/**
+ * Saves an uploaded document and reads it, wherever it was stored: `url` is its saved
+ * address (see lib/storage.ts). Checks what the upload could not, such as the real size.
+ */
+export const processUpload = async (file: { userId: string; key: string; name: string; url: string }) => {
   const isFileExist = await db.file.findFirst({
     where: {
       key: file.key,
@@ -72,15 +82,15 @@ export const onUploadComplete = async ({
         data: {
           key: file.key,
           name: file.name,
-          userId: metadata.userId,
-          url: file.ufsUrl,
+          userId: file.userId,
+          url: file.url,
           uploadStatus: 'PROCESSING',
           processingStage: 'READING',
         },
       })
 
       try {
-        const response = await fetch(file.ufsUrl)
+        const response = await openStored(file)
         if (!response.ok) throw new Error(`Download failed (${response.status})`)
 
         const blob = await response.blob()
@@ -231,6 +241,15 @@ export const onUploadComplete = async ({
       }
 }
 
+/** Makes a stored picture the user's photo, and removes the one it replaces, wherever that was kept. */
+export const savePhoto = async (userId: string, address: string) => {
+  const where = { id: userId }
+  const previous = await db.user.findUnique({ where })
+  await db.user.update({ where, data: { imageUrl: address } })
+  // after the change, so a failed delete never leaves the profile pointing at nothing
+  await deletePhoto(previous?.imageUrl)
+}
+
 export const ourFileRouter = {
 
   avatarUploader: f({ image: { maxFileSize: '2MB' } })
@@ -241,17 +260,8 @@ export const ourFileRouter = {
       return { userId: user.id }
     })
     .onUploadComplete(async ({ metadata, file }) => {
-      const where = { id: metadata.userId }
-      const previous = await db.user.findUnique({ where })
-      await db.user.update({ where, data: { imageUrl: file.ufsUrl } })
-
-      // remove the replaced picture from storage
-      const oldKey = storedPhotoKey(previous?.imageUrl)
-      if (oldKey) {
-        await new UTApi()
-          .deleteFiles(oldKey)
-          .catch((error) => console.error('Could not delete old photo', error))
-      }
+      countUpload(file.size)
+      await savePhoto(metadata.userId, file.ufsUrl)
     }),
 
   documentUploader: f({ blob: { maxFileSize: '8MB' } }, { awaitServerData: false })

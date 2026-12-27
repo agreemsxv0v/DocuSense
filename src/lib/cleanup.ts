@@ -1,6 +1,5 @@
-import { UTApi } from 'uploadthing/server'
-
 import { CHUNKING, getIndex, namespaceOf } from './pinecone'
+import { deleteStoredFile } from './storage'
 
 /** Removes a file's chunks from the search index. */
 export const deleteChunks = async (fileId: string) => {
@@ -21,11 +20,7 @@ export const deleteChunks = async (fileId: string) => {
  * Removes a file from storage and from the search index. Throws if either
  * fails, so the file stays listed and can be deleted again.
  */
-export const deleteStoredCopies = async (file: { id: string; key: string }) => {
-  const [stored] = await Promise.all([
-    new UTApi().deleteFiles(file.key),
-    deleteChunks(file.id),
-  ])
-
-  if (!stored.success) throw new Error('Could not delete the stored file')
+export const deleteStoredCopies = async (file: { id: string; key: string; url: string }) => {
+  // wherever the file was kept, UploadThing or R2
+  await Promise.all([deleteStoredFile(file), deleteChunks(file.id)])
 }
