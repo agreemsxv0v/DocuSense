@@ -46,14 +46,14 @@ const ChatToolsMenu = ({ target, canClear, fileChats }: { target: ChatTarget; ca
                         </>
                     ) : null}
                     {canMatch ? (
-                        <DropdownMenuItem className='py-2.5' onSelect={() => setDialog('job')}>
+                        <DropdownMenuItem className='py-3 sm:py-2.5' onSelect={() => setDialog('job')}>
                             <Briefcase className='mr-2 h-4 w-4' />
                             Match a job
                         </DropdownMenuItem>
                     ) : null}
                     {canClear ? (
                         <DropdownMenuItem
-                            className='py-2.5 text-red-600 focus:text-red-600 dark:text-red-400 dark:focus:text-red-400'
+                            className='py-3 sm:py-2.5 text-red-600 focus:text-red-600 dark:text-red-400 dark:focus:text-red-400'
                             onSelect={() => setDialog('clear')}>
                             <Eraser className='mr-2 h-4 w-4' />
                             Clear chat
