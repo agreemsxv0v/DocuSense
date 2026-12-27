@@ -38,8 +38,9 @@ export const useFileChats = (target: ChatTarget) => {
     const { mutate: remove, isLoading: isDeleting } = trpc.deleteChat.useMutation({
         onSuccess: () => {
             utils.getFileChats.invalidate()
-            // back to the file's own chat, which is never deleted this way
-            if (data) router.push(`/dashboard/${data.fileId}`)
+            // back to the file's own chat, which is never deleted this way; replace, not push,
+            // so going Back does not open the chat that was just deleted
+            if (data) router.replace(`/dashboard/${data.fileId}`)
         },
         onError: () => toast({ title: 'Could not delete the chat', description: 'Please try again.', variant: 'destructive' }),
     })
