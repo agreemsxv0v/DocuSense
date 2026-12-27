@@ -327,6 +327,8 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
             setIsLoading(false)
 
             await utils.getFileMessages.invalidate(target)
+            // how many messages each chat about the file has
+            utils.getFileChats.invalidate()
         },
     })
 
@@ -385,13 +387,14 @@ export const ChatContextProvider = ({ target, isReady, children }: Props) => {
     }
 
     // a question typed on the new chat page, before the file was uploaded
-    const fileId = 'fileId' in target ? target.fileId : undefined
+    // or for another chat about a file the user already had
+    const questionFor = 'fileId' in target ? target.fileId : target.chatId
     useEffect(() => {
-        const question = fileId ? takeQuestion(fileId) : null
+        const question = takeQuestion(questionFor)
         if (!question) return
         setMessage(question)
         setIsQueued(true)
-    }, [fileId])
+    }, [questionFor])
 
     // send the waiting question once the file is ready
     useEffect(() => {

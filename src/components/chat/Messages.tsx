@@ -16,6 +16,7 @@ import type { ExtendedMessage } from "@/types/message"
 import { ChatToolsSlot } from "./ChatToolsSlot"
 import ChatToolsMenu from "./ChatToolsMenu"
 import UnansweredNote from "./UnansweredNote"
+import FileChatsSwitcher, { useFileChats } from "./FileChats"
 import { unansweredQuestions, unansweredState } from "@/lib/unanswered"
 
 /** How often the chat looks for an answer still being written after the page lost it. */
@@ -77,6 +78,9 @@ const Messages = ({ target }: MessagesProps) => {
         ...(messages ?? []),
     ]
 
+    // the other chats about this file, if it is one file
+    const fileChats = useFileChats(target)
+
     const unanswered = new Set(unansweredQuestions(messages ?? []).map(({ id }) => id))
 
     const lastMessageRef = useRef<HTMLDivElement>(null)
@@ -105,12 +109,13 @@ const Messages = ({ target }: MessagesProps) => {
         <div className='relative flex min-h-0 flex-1 flex-col'>
         {/* on a computer the tools float at the top left of the chat; on smaller screens they are in the header's menu */}
         <div className='absolute left-3 top-2 z-20 hidden gap-2 lg:flex'>
+            {fileChats ? <FileChatsSwitcher chats={fileChats} className={`${TOOL_BUTTON} hover:text-blue-600 dark:hover:text-blue-400`} /> : null}
             {/* a resume is a single file */}
             {'fileId' in target ? <JobMatchButton fileId={target.fileId} className={`${TOOL_BUTTON} hover:text-blue-600 dark:hover:text-blue-400`} /> : null}
             {/* not while an answer is arriving, as it would be saved after the clearing */}
             {messages?.length && !isSending ? <ClearChatButton target={target} className={TOOL_BUTTON} /> : null}
         </div>
-        {toolsSlot ? createPortal(<ChatToolsMenu target={target} canClear={Boolean(messages?.length) && !isSending} />, toolsSlot) : null}
+        {toolsSlot ? createPortal(<ChatToolsMenu target={target} canClear={Boolean(messages?.length) && !isSending} fileChats={fileChats} />, toolsSlot) : null}
         <div ref={listRef} className='flex min-h-0 flex-1 border-zinc-200 dark:border-zinc-800 flex-col-reverse gap-3 p-2 sm:gap-4 sm:p-3 lg:pt-12 overflow-y-auto scrollbar-thumb-blue scrollbar-thumb-rounded scrollbar-track-blue-lighter scrollbar-w-2 scrolling-touch lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden'>
             {/* the end of the chat, kept clear of the question box floating over it */}
             <div aria-hidden className='shrink-0' style={{ height: 'var(--chat-input-h, 0px)' }} />

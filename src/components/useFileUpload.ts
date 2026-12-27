@@ -7,16 +7,26 @@ import { MAX_UPLOAD_MB } from '@/config/limits'
 import { getExtension } from '@/lib/documents'
 import { useUploadThing } from '@/lib/uploadthing'
 import { UploadProblem, uploadFile } from '@/lib/upload-file'
+import { hashFile } from '@/lib/content-hash'
 import { useToast } from './ui/use-toast'
+
+/** A file of the user's with the same bytes as the one chosen, which was then not uploaded. */
+export type Duplicate = { id: string; name: string; createdAt: string | Date; uploadStatus: string }
 
 /**
  * Uploading one file, for the dashboard and the new chat page alike.
- * `onUploaded` runs once the file is saved.
+ * `onUploaded` runs once the file is saved, or when the user opens the same file they already
+ * had; `onNewChat` when they start another chat about it instead.
  */
-export const useFileUpload = (onUploaded: (file: { id: string }) => void) => {
+export const useFileUpload = (
+    onUploaded: (file: { id: string }) => void,
+    onNewChat: (chat: { id: string }) => void,
+) => {
     const [isUploading, setIsUploading] = useState(false)
     const [progress, setProgress] = useState(0)
     const [isSaved, setIsSaved] = useState(false)
+    // the chosen file is already there: the user picks what to do instead of uploading it again
+    const [duplicate, setDuplicate] = useState<Duplicate | null>(null)
 
     const { toast } = useToast()
     const maxSizeMB = MAX_UPLOAD_MB
@@ -30,6 +40,16 @@ export const useFileUpload = (onUploaded: (file: { id: string }) => void) => {
         onUploadError: (error) => {
             uploadThingError.current = error.message
         },
+    })
+
+    const { mutateAsync: findDuplicate } = trpc.findDuplicate.useMutation()
+    const { mutate: createFileChat, isLoading: isStartingChat } = trpc.createFileChat.useMutation({
+        onSuccess: (chat) => {
+            setDuplicate(null)
+            setIsSaved(true)
+            onNewChat(chat)
+        },
+        onError: (error) => showError('Could not start a new chat', error.message),
     })
 
     const { mutate: startPolling } = trpc.getFile.useMutation({
@@ -82,6 +102,17 @@ export const useFileUpload = (onUploaded: (file: { id: string }) => void) => {
     const upload = async (file: File) => {
         setIsUploading(true)
         setIsSaved(false)
+        setDuplicate(null)
+
+        // the same bytes already uploaded: nothing is sent, read or stored again
+        const hash = await hashFile(file)
+        const existing = hash ? await findDuplicate({ hash }).catch(() => null) : null
+        if (existing) {
+            setIsUploading(false)
+            setDuplicate(existing)
+            return
+        }
+
         const interval = startSimulatedProgress()
 
         uploadThingError.current = undefined
@@ -109,11 +140,27 @@ export const useFileUpload = (onUploaded: (file: { id: string }) => void) => {
         setIsUploading(false)
         setIsSaved(false)
         setProgress(0)
+        setDuplicate(null)
+    }
+
+    /** what the user chose when the file was already there */
+    const duplicateChoice = {
+        duplicate,
+        isStartingChat,
+        openExisting: () => {
+            if (!duplicate) return
+            setDuplicate(null)
+            setIsSaved(true)
+            onUploaded({ id: duplicate.id })
+        },
+        startNewChat: () => duplicate && createFileChat({ fileId: duplicate.id }),
+        dismiss: () => setDuplicate(null),
     }
 
     return {
         upload,
         reset,
+        duplicateChoice,
         explainRejection,
         isUploading,
         progress,
