@@ -103,7 +103,7 @@ export const DeleteFileChatDialog = ({
 export const FileChatItems = ({ chats, onDelete }: { chats: FileChats; onDelete: () => void }) => (
     <>
         {chats.chats.map((chat) => (
-            <DropdownMenuItem key={chat.href} className='py-2.5' onSelect={() => !chat.isCurrent && chats.open(chat.href)}>
+            <DropdownMenuItem key={chat.href} className='py-3 sm:py-2.5' onSelect={() => !chat.isCurrent && chats.open(chat.href)}>
                 <MessagesSquare className='mr-2 h-4 w-4 shrink-0' />
                 <span className='flex-1'>{chat.label}</span>
                 <span className='ml-3 text-xs text-zinc-500 dark:text-zinc-400'>{chat.messages}</span>
@@ -111,13 +111,13 @@ export const FileChatItems = ({ chats, onDelete }: { chats: FileChats; onDelete:
             </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem className='py-2.5' disabled={!chats.canStart || chats.isCreating} onSelect={chats.startNewChat}>
+        <DropdownMenuItem className='py-3 sm:py-2.5' disabled={!chats.canStart || chats.isCreating} onSelect={chats.startNewChat}>
             {chats.isCreating ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <MessageSquarePlus className='mr-2 h-4 w-4' />}
             New chat
         </DropdownMenuItem>
         {chats.deleteCurrent ? (
             <DropdownMenuItem
-                className='py-2.5 text-red-600 focus:text-red-600 dark:text-red-400 dark:focus:text-red-400'
+                className='py-3 sm:py-2.5 text-red-600 focus:text-red-600 dark:text-red-400 dark:focus:text-red-400'
                 onSelect={onDelete}>
                 <Trash className='mr-2 h-4 w-4' />
                 Delete this chat
