@@ -4,6 +4,7 @@ import { trpc } from '@/app/_trpc/client'
 import { useUploadThing } from '@/lib/uploadthing'
 import { checkPhoto, photoErrorMessage, pickUpload, PHOTO_TYPES } from '@/lib/photo'
 import { shrinkPhoto } from '@/lib/shrink-photo'
+import { UploadProblem, uploadFile } from '@/lib/upload-file'
 import { Camera } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useRef } from 'react'
@@ -18,20 +19,11 @@ const ChangePhotoItem = () => {
     // from the pick until the upload has finished, so a second pick does not race the first
     const isBusy = useRef(false)
 
+    // why UploadThing refused the photo, shown only if R2 cannot take it instead
+    const uploadThingError = useRef<string>()
     const { startUpload } = useUploadThing('avatarUploader', {
-        onClientUploadComplete: () => {
-            isBusy.current = false
-            toast({ title: 'Photo updated' })
-            router.refresh() // the picture in the top bar
-            utils.getProfile.invalidate() // and in the chat
-        },
         onUploadError: (error) => {
-            isBusy.current = false
-            toast({
-                title: 'Could not change the photo',
-                description: photoErrorMessage(error.message),
-                variant: 'destructive',
-            })
+            uploadThingError.current = error.message
         },
     })
 
@@ -50,15 +42,23 @@ const ChangePhotoItem = () => {
                 isBusy.current = false
                 return fail('This photo could not be read. Try a different one, or save it as JPEG or PNG first.')
             }
-            await startUpload([chosen])
-            // done either way; the hook has said how it went
+            uploadThingError.current = undefined
+            await uploadFile({
+                kind: 'photos',
+                file: chosen,
+                viaUploadThing: async (photo) => (await startUpload([photo]))?.[0]?.key,
+                uploadThingError: () => uploadThingError.current,
+            })
             isBusy.current = false
+            toast({ title: 'Photo updated' })
+            router.refresh() // the picture in the top bar
+            utils.getProfile.invalidate() // and in the chat
         } catch (error) {
-            // the hook reports most failures itself; this catches the rest
-            if (isBusy.current) {
-                isBusy.current = false
-                fail(photoErrorMessage(error instanceof Error ? error.message : undefined))
-            }
+            isBusy.current = false
+            // R2's own words are already plain; UploadThing's are put plainly
+            fail(error instanceof UploadProblem && !error.fromUploadThing
+                ? error.message
+                : photoErrorMessage(error instanceof Error ? error.message : undefined))
         }
     }
 

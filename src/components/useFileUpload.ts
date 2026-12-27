@@ -1,11 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FileRejection } from 'react-dropzone'
 import { trpc } from '@/app/_trpc/client'
 import { MAX_UPLOAD_MB } from '@/config/limits'
 import { getExtension } from '@/lib/documents'
 import { useUploadThing } from '@/lib/uploadthing'
+import { UploadProblem, uploadFile } from '@/lib/upload-file'
 import { useToast } from './ui/use-toast'
 
 /**
@@ -23,9 +24,11 @@ export const useFileUpload = (onUploaded: (file: { id: string }) => void) => {
     const showError = (title: string, description: string) =>
         toast({ title, description, variant: 'destructive' })
 
+    // why UploadThing refused the last file, shown only if R2 cannot take it instead
+    const uploadThingError = useRef<string>()
     const { startUpload } = useUploadThing('documentUploader', {
         onUploadError: (error) => {
-            showError('Upload failed', error.message)
+            uploadThingError.current = error.message
         },
     })
 
@@ -81,9 +84,18 @@ export const useFileUpload = (onUploaded: (file: { id: string }) => void) => {
         setIsSaved(false)
         const interval = startSimulatedProgress()
 
-        // failures are reported by onUploadError
-        const res = await startUpload([file])
-        const key = res?.[0]?.key
+        uploadThingError.current = undefined
+        let key: string | undefined
+        try {
+            key = await uploadFile({
+                kind: 'docs',
+                file,
+                viaUploadThing: async (chosen) => (await startUpload([chosen]))?.[0]?.key,
+                uploadThingError: () => uploadThingError.current,
+            })
+        } catch (error) {
+            showError('Upload failed', error instanceof UploadProblem ? error.message : 'Something went wrong. Please try again.')
+        }
 
         clearInterval(interval)
         if (!key) return setIsUploading(false)

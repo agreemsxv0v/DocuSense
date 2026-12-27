@@ -14,6 +14,7 @@ import type { FoundPassage } from './retrieval'
 import { AFTER_ANSWER_BUDGET_MS } from '@/config/large-index'
 import { continueIndexing, indexState, type IndexFile } from './large-index'
 import { chunkId, saveBatch, toChunks } from './save-chunks'
+import { openStored } from '@/lib/storage'
 
 const TOP_K = 8
 
@@ -157,7 +158,7 @@ export const downloadDocuments = async (file: StoredFile) => {
   // a scanned file was read once on upload, so there is nothing to download
   if (file.extractedText) return documentsFromExtractedText(file.extractedText)
 
-  const response = await fetch(file.url)
+  const response = await openStored(file)
   if (!response.ok) throw new Error(`Download failed (${response.status})`)
   const documents = await loadDocuments(await response.blob(), file.name)
 

@@ -37,6 +37,7 @@
     "@uploadthing/react": "^7.3.3",
     "ai": "^2.2.29",
     "an-array-of-english-words": "^2.0.0",
+    "aws4fetch": "^1.0.20",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.0.0",
     "date-fns": "^2.30.0",

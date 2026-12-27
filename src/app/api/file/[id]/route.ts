@@ -1,5 +1,6 @@
 import { db } from '@/db'
 import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server'
+import { openStored } from '@/lib/storage'
 
 // seconds a hosted request may run
 export const maxDuration = 60
@@ -23,7 +24,7 @@ export const GET = async (
   })
   if (!file) return new Response('File not found.', { status: 404 })
 
-  const stored = await fetch(file.url, { cache: 'no-store' }).catch((error) => {
+  const stored = await openStored(file, { cache: 'no-store' }).catch((error) => {
     console.error('Could not reach the file storage', error)
     return null
   })
