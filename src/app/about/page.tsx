@@ -1,7 +1,7 @@
 import MaxWidthWrapper from '@/components/MaxWidthWrapper'
-import { ABOUT, CREATOR, GITHUB_PROFILE, GITHUB_REPO, LEETCODE_PROFILE, LINKEDIN_PROFILE, profileLinks, STACK } from '@/config/about'
+import { ABOUT, CREATOR, GITHUB_PROFILE, GITHUB_REPO, LEETCODE_PROFILE, LINKEDIN_PROFILE, OTHER_PROJECTS, profileLinks, STACK } from '@/config/about'
 import { constructMetadata } from '@/lib/utils'
-import { ArrowUpRight, Code2, FileText, Github, Linkedin } from 'lucide-react'
+import { ArrowUpRight, Code2, FileText, Github, Linkedin, PenTool } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 export const metadata = constructMetadata({
@@ -81,6 +81,20 @@ const Page = () => {
           ) : null}
         </div>
       </section>
+
+      {OTHER_PROJECTS.length ? (
+        <section className='mt-12'>
+          <Heading>Other projects</Heading>
+          <div className='mt-4 grid gap-3'>
+            {OTHER_PROJECTS.map((project) => (
+              <LinkCard key={project.url} href={project.url} icon={<PenTool className='h-5 w-5' />}>
+                <span className='block'>{project.name}</span>
+                <span className='mt-0.5 block text-sm font-normal text-zinc-600 dark:text-zinc-400'>{project.description}</span>
+              </LinkCard>
+            ))}
+          </div>
+        </section>
+      ) : null}
     </MaxWidthWrapper>
   )
 }
