@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import * as about from '@/config/about'
-import { GITHUB_PROFILE, GITHUB_REPO, LEETCODE_PROFILE, LINKEDIN_PROFILE, profileLinks, STACK } from '@/config/about'
+import { GITHUB_PROFILE, GITHUB_REPO, LEETCODE_PROFILE, LINKEDIN_PROFILE, OTHER_PROJECTS, profileLinks, STACK } from '@/config/about'
 
 const root = path.resolve(__dirname, '../../..')
 const read = (file: string) => readFileSync(path.join(root, file), 'utf8')
@@ -35,6 +35,12 @@ describe('the links', () => {
   it('include LinkedIn and LeetCode', () => {
     expect(LINKEDIN_PROFILE).toBe('https://www.linkedin.com/in/agreem-saini-94a733235/')
     expect(LEETCODE_PROFILE).toBe('https://leetcode.com/u/agreemsxv0v/')
+  })
+
+  it('include Archidraw under other projects, as https', () => {
+    expect(OTHER_PROJECTS.map((project) => project.name)).toContain('Archidraw')
+    expect(OTHER_PROJECTS.find((project) => project.name === 'Archidraw')?.url).toBe('https://archidraw-red.vercel.app/')
+    for (const project of OTHER_PROJECTS) expect(project.url, project.name).toMatch(/^https:\/\//)
   })
 
   it('leave out the resume when it is not set', () => {

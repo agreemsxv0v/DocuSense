@@ -5,6 +5,15 @@ export const LINKEDIN_PROFILE = 'https://www.linkedin.com/in/agreem-saini-94a733
 export const LEETCODE_PROFILE = 'https://leetcode.com/u/agreemsxv0v/'
 export const GITHUB_REPO = 'https://github.com/agreemsxv0v/DocuSense'
 
+/** Other things I built, shown under "Other projects" */
+export const OTHER_PROJECTS: { name: string; url: string; description: string }[] = [
+  {
+    name: 'Archidraw',
+    url: 'https://archidraw-red.vercel.app/',
+    description: 'Draw architecture diagrams, mark up images and PDFs, and keep it all in pages.',
+  },
+]
+
 /** The resume link is set per deployment. Anything missing or not https is left out. */
 export const profileLinks = (resume = process.env.NEXT_PUBLIC_RESUME_URL) => {
   const ok = (url?: string) => (url && /^https:\/\/\S+$/.test(url.trim()) ? url.trim() : null)
