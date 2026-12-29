@@ -197,6 +197,16 @@ export const appRouter = router({
       }
     }),
 
+  // whether several files just uploaded together have been read yet
+  getFilesStatus: privateProcedure
+    .input(z.object({ ids: z.array(z.string()).max(MAX_CHAT_FILES) }))
+    .query(({ ctx, input }) =>
+      db.file.findMany({
+        where: { id: { in: input.ids }, userId: ctx.userId },
+        select: { id: true, name: true, uploadStatus: true, failureReason: true },
+      })
+    ),
+
   // the chats about one file: its own first, then the further ones, oldest first
   getFileChats: privateProcedure
     .input(z.union([z.object({ fileId: z.string().min(1) }), z.object({ chatId: z.string().min(1) })]))

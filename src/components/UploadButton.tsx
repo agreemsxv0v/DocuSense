@@ -10,6 +10,8 @@ import { Progress } from "./ui/progress";
 import StepList from "./StepList";
 import { FILE_ACCEPT } from "@/lib/documents";
 import { useFileUpload } from "./useFileUpload";
+import { batchText } from "@/lib/upload-batch";
+import { MAX_FILES_AT_ONCE } from "@/config/chat";
 import DuplicateFileDialog from "./DuplicateFileDialog";
 import { useRouter } from "next/navigation";
 
@@ -17,7 +19,7 @@ const UploadDropzone = () => {
 
     const router = useRouter()
 
-    const { upload, explainRejection, isUploading, progress, step, maxSizeMB, dropzoneOptions, duplicateChoice } =
+    const { takeFiles, batch, isUploading, progress, step, maxSizeMB, dropzoneOptions, duplicateChoice } =
         useFileUpload(
             (file) => router.push(`/dashboard/${file.id}`),
             (chat) => router.push(`/dashboard/chat/${chat.id}`),
@@ -33,10 +35,7 @@ const UploadDropzone = () => {
             // from the dropzone breaks choosing a file on iPhone
             noClick
             accept={FILE_ACCEPT}
-            onDrop={(acceptedFiles, rejectedFiles) => {
-                if (rejectedFiles[0]) return explainRejection(rejectedFiles[0])
-                if (acceptedFiles[0]) upload(acceptedFiles[0])
-            }}>
+            onDrop={takeFiles}>
             {({ getRootProps, getInputProps, acceptedFiles }) => (
                 <div
                     {...getRootProps()}
@@ -56,6 +55,9 @@ const UploadDropzone = () => {
                                 <p className='text-xs text-zinc-500 dark:text-zinc-400'>
                                     PDF, DOCX, TXT, CSV, XLSX or a picture (up to {maxSizeMB} MB)
                                 </p>
+                                <p className='mt-1 text-xs text-zinc-500 dark:text-zinc-400'>
+                                    Choose up to {MAX_FILES_AT_ONCE} to chat about them together
+                                </p>
                             </div>
 
 
@@ -65,7 +67,7 @@ const UploadDropzone = () => {
                                         <File className='h-4 w-4 text-blue-500' />
                                     </div>
                                     <div className='px-3 py-2 h-full text-sm truncate'>
-                                        {acceptedFiles[0].name}
+                                        {acceptedFiles.length > 1 ? `${acceptedFiles.length} files` : acceptedFiles[0].name}
                                     </div>
                                 </div>
                             ) : null}
@@ -76,10 +78,14 @@ const UploadDropzone = () => {
                                         value={progress}
                                         className='h-1 w-full bg-zinc-200 dark:bg-zinc-800'
                                     />
-                                    <StepList
-                                        steps={['Uploading file', 'Saving it', 'Opening it']}
-                                        current={step}
-                                    />
+                                    {batch ? (
+                                        <p role='status' className='text-sm text-zinc-600 dark:text-zinc-400'>{batchText(batch)}</p>
+                                    ) : (
+                                        <StepList
+                                            steps={['Uploading file', 'Saving it', 'Opening it']}
+                                            current={step}
+                                        />
+                                    )}
                                 </div>
                             ) : null}
                             <input {...getInputProps()} type="file" id="dropzone-file" className="hidden" />
