@@ -7,6 +7,7 @@ import { getContext, type Later } from './indexing'
 import { BACKUP_MODEL, MODELS, type AnsweringModel, type ModelChoice } from './models'
 import { SYSTEM_PROMPT } from './prompt'
 import { isReformatRequest, needsCalculation, typoNote } from './question'
+import { dropFalseTypoGuess, withoutFalseTypoGuess } from './typo-guess'
 import { withFound, withModel, withPartial } from './retrieval'
 import { closeOpenBlock, summarizeExports, verifyExports } from './export'
 import { getExtension, readSheets } from './documents'
@@ -164,7 +165,10 @@ export const askAboutFiles = async ({
     ],
     onComplete: async (answer, isCutOff) => {
       let checked = verifyExports(
-        verifyQuotes(withoutQuotesIfNotFound(removeCitations(isCutOff ? closeOpenBlock(answer) : answer)), context.text),
+        verifyQuotes(
+          withoutQuotesIfNotFound(dropFalseTypoGuess(removeCitations(isCutOff ? closeOpenBlock(answer) : answer), message, context.text)),
+          context.text
+        ),
         context.text,
         message
       )
@@ -179,7 +183,8 @@ export const askAboutFiles = async ({
   for (const next of TURNS[model]) {
     onMethod?.(withModel(method, next, Boolean(firstError)))
     try {
-      return await streamChat({ ...request, model: MODEL_IDS[next] })
+      // a wrong "Assuming you meant ..." is taken out before it is shown, as it is from what is saved
+      return withoutFalseTypoGuess(await streamChat({ ...request, model: MODEL_IDS[next] }), message, context.text)
     } catch (error) {
       if (!(error instanceof GeminiError && UNAVAILABLE.includes(error.status))) throw error
       console.error(`The ${next} model is unavailable`, error.status)
