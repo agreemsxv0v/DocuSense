@@ -1,6 +1,8 @@
-import { File, FileSpreadsheet, FileText, LucideIcon } from 'lucide-react'
+import { File, FileImage, FileSpreadsheet, FileText, LucideIcon } from 'lucide-react'
 
 import { FileExtension, getExtension } from '@/lib/documents'
+
+const PICTURE = 'bg-purple-500/10 dark:bg-purple-500/20 text-purple-600 dark:text-purple-400'
 
 const STYLES: Record<FileExtension, { icon: LucideIcon; colour: string }> = {
     pdf: { icon: FileText, colour: 'bg-red-500/10 dark:bg-red-500/20 text-red-600 dark:text-red-400' },
@@ -8,6 +10,10 @@ const STYLES: Record<FileExtension, { icon: LucideIcon; colour: string }> = {
     xlsx: { icon: FileSpreadsheet, colour: 'bg-green-500/10 dark:bg-green-500/20 text-green-600 dark:text-green-400' },
     csv: { icon: FileSpreadsheet, colour: 'bg-teal-500/10 dark:bg-teal-500/20 text-teal-600 dark:text-teal-400' },
     txt: { icon: File, colour: 'bg-zinc-500/10 dark:bg-zinc-500/20 text-zinc-600 dark:text-zinc-300' },
+    jpg: { icon: FileImage, colour: PICTURE },
+    jpeg: { icon: FileImage, colour: PICTURE },
+    png: { icon: FileImage, colour: PICTURE },
+    webp: { icon: FileImage, colour: PICTURE },
 }
 
 /** A square showing what kind of file this is. */

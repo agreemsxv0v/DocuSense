@@ -109,3 +109,55 @@ export const documentsFromPages = (pages: string[]) =>
 
 export const documentsFromExtractedText = (text: string) =>
   documentsFromPages(text.split(PAGE_BREAK))
+
+// ---- pictures ----
+
+/** What a picture really is, from its first bytes, so a renamed file is not sent as one. */
+export const imageTypeOf = (bytes: Uint8Array): 'image/jpeg' | 'image/png' | 'image/webp' | null => {
+  const starts = (...expected: number[]) => expected.every((byte, i) => bytes[i] === byte)
+  if (starts(0xff, 0xd8, 0xff)) return 'image/jpeg'
+  if (starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'image/png'
+  // RIFF....WEBP
+  const ascii = (from: number, to: number) => String.fromCharCode(...Array.from(bytes.slice(from, to)))
+  if (bytes.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp'
+  return null
+}
+
+/** Starts what a picture shows, after its text, in the saved text of a picture. */
+export const PICTURE_HEADING = '[What the picture shows]'
+const PICTURE_MARK = /^=== PICTURE ===[ \t]*$/m
+
+const pictureInstructions = `This picture was uploaded so that questions can be asked about it.
+First write out all the text in the picture exactly as written, in reading order. Keep line breaks. Write a table with one row per line and its cells separated by " | ". Write [illegible] for a word you cannot read. If the picture has no text, write [no text].
+Then write a line "=== PICTURE ===" and describe what the picture shows beyond its text: for example people, objects and places; a chart's kind, its axes and its values; a diagram's boxes and arrows; a form's filled-in fields and ticked boxes. Be specific and factual, and do not guess at what cannot be seen.
+Do not add anything else.`
+
+/** Joins what Gemini wrote about a picture into the text saved with the file. */
+export const pictureText = (output: string) => {
+  const mark = output.match(PICTURE_MARK)
+  const text = (mark ? output.slice(0, mark.index) : output).trim()
+  const shows = mark ? output.slice(mark.index! + mark[0].length).trim() : ''
+  return [text === '[no text]' ? '' : text, shows ? `${PICTURE_HEADING}\n${shows}` : '']
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+/** The text of a picture and a description of what it shows, read in one request. */
+export const transcribeImage = async (blob: Blob, mimeType: string) => {
+  if (blob.size > MAX_SCAN_BYTES) {
+    throw new ScanError('This picture is too large to read. A file under 14 MB works.')
+  }
+  const data = Buffer.from(await blob.arrayBuffer()).toString('base64')
+  const output = await generateText(OCR_MODEL, {
+    contents: [{ role: 'user', parts: [{ inlineData: { mimeType, data } }, { text: pictureInstructions }] }],
+    // more detail: small print and unusual words are misread otherwise
+    generationConfig: { temperature: 0, mediaResolution: 'MEDIA_RESOLUTION_HIGH' },
+  })
+  const text = pictureText(output)
+  if (!text) throw new ScanError('Nothing could be read from this picture. It may be blank or too unclear.')
+  return text
+}
+
+/** A picture is one document with no page number: it has no pages. */
+export const documentsFromPicture = (text: string) =>
+  text.trim() ? [new Document({ pageContent: text, metadata: {} })] : []

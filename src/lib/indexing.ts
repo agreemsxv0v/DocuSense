@@ -2,11 +2,11 @@
 
 import { Document } from 'langchain/document'
 
-import { docxHeadings, extractText, getExtension } from './documents'
+import { docxHeadings, extractText, getExtension, isImageExtension } from './documents'
 import { searchQuestion, type Turn } from './follow-up'
 import { embed, EMBEDDING_BATCH } from './gemini'
 import { combineWithFallback, KEYWORD_EXTRA } from './hybrid'
-import { documentsFromExtractedText } from './ocr'
+import { documentsFromExtractedText, documentsFromPicture } from './ocr'
 import { readPdf } from './pdf-read'
 import { getIndex, namespaceOf } from './pinecone'
 import { hasLikelyTypo, needsWholeDocument, searchWords } from './question'
@@ -20,6 +20,8 @@ const TOP_K = 8
 
 const SCAN_NOTE =
   'NOTE: this file was read from scanned images, so a word or number may be misread.'
+const PICTURE_NOTE =
+  'NOTE: this file is a picture. Its text was read from the image, and what it shows beyond the text is described under [What the picture shows]. A word or number may be misread.'
 
 // Documents up to this size go to Gemini whole (roughly 200,000 tokens), which
 // covers every free plan file. Larger ones are searched, which needs them
@@ -61,6 +63,8 @@ export const isAiConfigured = () =>
 /** One document per page for PDFs, one for the whole text otherwise. */
 export const loadDocuments = async (blob: Blob, fileName: string) => {
   const extension = getExtension(fileName) ?? 'pdf'
+  // a picture has no text inside: it is read once on upload instead (see processUpload)
+  if (isImageExtension(extension)) return []
   if (extension === 'pdf') return readPdf(blob)
 
   // plain text loses which paragraphs of a Word file were headings, so that is noted
@@ -152,11 +156,15 @@ const search = async (fileId: string, vector: number[], topK: number) => {
 }
 
 type StoredFile = IndexFile & { name: string; url: string; extractedText?: string | null }
+
+const isPicture = (file: { name: string }) => isImageExtension(getExtension(file.name))
 type OnStep = (step: 'opening' | 'searching' | 'preparing') => void
 
 export const downloadDocuments = async (file: StoredFile) => {
   // a scanned file was read once on upload, so there is nothing to download
-  if (file.extractedText) return documentsFromExtractedText(file.extractedText)
+  if (file.extractedText) {
+    return isPicture(file) ? documentsFromPicture(file.extractedText) : documentsFromExtractedText(file.extractedText)
+  }
 
   const response = await openStored(file)
   if (!response.ok) throw new Error(`Download failed (${response.status})`)
@@ -277,7 +285,7 @@ export const getContext = async (
 
   const heading = (file: StoredFile) =>
     (files.length > 1 ? `=== FILE: ${file.name} ===\n` : '') +
-    (file.extractedText ? `${SCAN_NOTE}\n` : '')
+    (file.extractedText ? `${isPicture(file) ? PICTURE_NOTE : SCAN_NOTE}\n` : '')
 
   const everything = () => ({
     isComplete: true,

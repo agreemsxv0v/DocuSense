@@ -2,7 +2,7 @@ import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server'
 import { after } from 'next/server'
 import { z } from 'zod'
 import { processUpload, savePhoto } from '@/app/api/uploadthing/core'
-import { getExtension } from '@/lib/documents'
+import { getExtension, SUPPORTED_TYPES_TEXT } from '@/lib/documents'
 import { MAX_PHOTO_BYTES, PHOTO_TYPES } from '@/lib/photo'
 import { deleteObject, describeObject, isR2Configured } from '@/lib/r2'
 import { isOwnKey, PHOTO_ROUTE, r2Address } from '@/lib/storage'
@@ -47,7 +47,7 @@ export const POST = async (req: Request) => {
 
   if (!name || !getExtension(name)) {
     await deleteObject(key).catch(() => {})
-    return Response.json({ error: 'Only PDF, DOCX, TXT, CSV and XLSX files are supported.' }, { status: 400 })
+    return Response.json({ error: `Only ${SUPPORTED_TYPES_TEXT} files are supported.` }, { status: 400 })
   }
   // the real size and everything else is checked while reading, as for UploadThing
   after(() => processUpload({ userId: user.id, key, name, url: r2Address(key) }))

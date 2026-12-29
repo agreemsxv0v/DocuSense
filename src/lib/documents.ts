@@ -1,8 +1,27 @@
 // File type rules and readers shared by the browser (viewer) and the server (indexing).
 
-export const SUPPORTED_EXTENSIONS = ['pdf', 'docx', 'txt', 'csv', 'xlsx'] as const
+/** Pictures, which are read once on upload like a scanned PDF (see lib/ocr.ts) */
+export const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'] as const
+
+export const SUPPORTED_EXTENSIONS = ['pdf', 'docx', 'txt', 'csv', 'xlsx', ...IMAGE_EXTENSIONS] as const
 
 export type FileExtension = (typeof SUPPORTED_EXTENSIONS)[number]
+export type ImageExtension = (typeof IMAGE_EXTENSIONS)[number]
+/** Files whose text can be taken out of them directly */
+export type TextExtension = Exclude<FileExtension, 'pdf' | ImageExtension>
+
+export const isImageExtension = (extension: string | null): extension is ImageExtension =>
+  IMAGE_EXTENSIONS.some((image) => image === extension)
+
+export const IMAGE_TYPES: Record<ImageExtension, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+}
+
+/** For messages that list what can be uploaded */
+export const SUPPORTED_TYPES_TEXT = 'PDF, DOCX, TXT, CSV, XLSX, JPG, PNG and WEBP'
 
 export const FILE_ACCEPT = {
   'application/pdf': ['.pdf'],
@@ -10,6 +29,9 @@ export const FILE_ACCEPT = {
   'text/plain': ['.txt'],
   'text/csv': ['.csv'],
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/png': ['.png'],
+  'image/webp': ['.webp'],
 }
 
 export const getExtension = (fileName: string): FileExtension | null => {
@@ -73,10 +95,10 @@ export const docxHeadings = async (blob: Blob): Promise<Heading[]> =>
       .trim(),
   })).filter((heading) => heading.text)
 
-/** Plain text of a non-PDF file, used for indexing. */
+/** Plain text of a file that is not a PDF or a picture, used for indexing. */
 export const extractText = async (
   blob: Blob,
-  extension: Exclude<FileExtension, 'pdf'>
+  extension: TextExtension
 ) => {
   if (extension === 'txt') return blob.text()
 

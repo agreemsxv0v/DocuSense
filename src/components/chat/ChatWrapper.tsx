@@ -103,7 +103,9 @@ const ChatPanel = ({
                         <p className="text-zinc-500 dark:text-zinc-400 text-sm">
                             {data.stage === "OCR"
                                 ? "This looks like a scan, so reading it takes longer. A minute or two for a few pages."
-                                : "You can type your question now."}
+                                : data.stage === "PICTURE"
+                                  ? "Reading the picture: its text and what it shows. Usually under a minute."
+                                  : "You can type your question now."}
                         </p>
                     </div>
                 </div>

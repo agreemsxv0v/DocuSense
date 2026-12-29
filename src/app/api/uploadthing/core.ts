@@ -8,15 +8,18 @@ import { hashBytes } from "@/lib/content-hash"
 
 import { FIRST_SLICE, REQUEST_BUDGET_MS } from '@/config/large-index'
 import { formatCount, MAX_PDF_CHARS, MAX_PDF_PAGES, MAX_TEXT_CHARS, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@/config/limits'
-import { getExtension } from '@/lib/documents'
+import { getExtension, isImageExtension, SUPPORTED_TYPES_TEXT } from '@/lib/documents'
 import { PARTLY_INDEXED } from '@/lib/file-state'
 import { deleteChunks } from '@/lib/cleanup'
 import {
   countPdfPages,
   documentsFromPages,
+  documentsFromPicture,
+  imageTypeOf,
   looksScanned,
   PAGE_BREAK,
   ScanError,
+  transcribeImage,
   transcribePdf,
 } from '@/lib/ocr'
 import {
@@ -35,7 +38,7 @@ export const middleware = async ({ files }: { files: readonly { name: string; si
     throw new UploadThingError(`This file is over ${MAX_UPLOAD_MB} MB, the largest that can be uploaded.`)
   }
   if (files.some((file) => !getExtension(file.name))) {
-    throw new UploadThingError('Only PDF, DOCX, TXT, CSV and XLSX files are supported.')
+    throw new UploadThingError(`Only ${SUPPORTED_TYPES_TEXT} files are supported.`)
   }
   const { getUser } = getKindeServerSession()
   const user = await getUser()
@@ -125,7 +128,22 @@ export const processUpload = async (file: { userId: string; key: string; name: s
           pageCount = await countPdfPages(blob).catch(() => docs.length)
         }
 
-        if (extension === 'pdf' && pageCount > MAX_PDF_PAGES) {
+        if (isImageExtension(extension)) {
+          // what the bytes are, not what the name says: Gemini is only sent a real picture
+          const type = imageTypeOf(new Uint8Array(await blob.slice(0, 16).arrayBuffer()))
+          if (!type) {
+            problem = 'This is not a JPG, PNG or WEBP picture, or it is damaged.'
+          } else if (!process.env.GEMINI_API_KEY) {
+            problem = 'Pictures cannot be read right now.'
+          } else {
+            await db.file.update({
+              data: { processingStage: 'PICTURE' },
+              where: { id: createdFile.id },
+            })
+            extractedText = await transcribeImage(blob, type)
+            docs = documentsFromPicture(extractedText)
+          }
+        } else if (extension === 'pdf' && pageCount > MAX_PDF_PAGES) {
           problem = `It has ${formatCount(pageCount)} pages. A PDF can have up to ${formatCount(MAX_PDF_PAGES)}.`
         } else if (extension !== 'pdf' && length > MAX_TEXT_CHARS) {
           problem = `It has ${formatCount(length)} characters. A file can have up to ${formatCount(MAX_TEXT_CHARS)}.`

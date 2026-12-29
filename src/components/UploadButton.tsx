@@ -54,7 +54,7 @@ const UploadDropzone = () => {
                                     or drag and drop
                                 </p>
                                 <p className='text-xs text-zinc-500 dark:text-zinc-400'>
-                                    PDF, DOCX, TXT, CSV or XLSX (up to {maxSizeMB} MB)
+                                    PDF, DOCX, TXT, CSV, XLSX or a picture (up to {maxSizeMB} MB)
                                 </p>
                             </div>
 

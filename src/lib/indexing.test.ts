@@ -115,6 +115,22 @@ describe('getContext with a scanned file', () => {
   })
 })
 
+describe('getContext with a picture', () => {
+  it('uses the saved text without downloading or page numbers, and notes it is a picture', async () => {
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    const file = { id: 'p1', name: 'receipt.JPG', url: 'http://x', extractedText: 'Total 10\n\n[What the picture shows]\nA shop receipt.' }
+    const { text } = await getContext([file], 'what is the total', () => {})
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(text).toContain('this file is a picture')
+    expect(text).not.toContain('scanned images')
+    expect(text).not.toContain('[Page')
+    expect(text).toContain('Total 10')
+    expect(text).toContain('[What the picture shows]\nA shop receipt.')
+  })
+})
+
 describe('getContext with a file too large to read whole', () => {
   it('searches for what a follow-up question means', async () => {
     vi.resetAllMocks()
