@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import Dropzone from 'react-dropzone'
 import { ArrowUp, CheckCircle2, Loader2, Mic, Plus, X } from 'lucide-react'
+import { MAX_FILES_AT_ONCE } from '@/config/chat'
 import { FILE_ACCEPT } from '@/lib/documents'
 import { returnToChatAfterSignIn, saveQuestion } from '@/lib/pending-question'
 import { cn } from '@/lib/utils'
@@ -18,6 +19,7 @@ import { Button } from './ui/button'
 import { Progress } from './ui/progress'
 import { Textarea } from './ui/textarea'
 import { useFileUpload } from './useFileUpload'
+import { batchText } from '@/lib/upload-batch'
 import DuplicateFileDialog from './DuplicateFileDialog'
 import { useModelChoice } from './useModelChoice'
 import { useTallBox } from './useTallBox'
@@ -33,7 +35,8 @@ type Props = {
  */
 const NewChat = ({ isSignedIn, recent }: Props) => {
     const router = useRouter()
-    const [file, setFile] = useState<File | null>(null)
+    const [files, setFiles] = useState<File[]>([])
+    const file = files[0] ?? null
     const [question, setQuestion] = useState('')
     const [model, setModel] = useModelChoice()
     const voice = useVoiceInput(question, setQuestion)
@@ -45,7 +48,7 @@ const NewChat = ({ isSignedIn, recent }: Props) => {
     /** send was pressed: the chat opens as soon as the file is saved */
     const [wantsChat, setWantsChat] = useState(false)
 
-    const { upload, reset, explainRejection, isUploading, progress, step, maxSizeMB, dropzoneOptions, duplicateChoice } =
+    const { upload, uploadMany, batch, reset, explainRejection, isUploading, progress, step, maxSizeMB, dropzoneOptions, duplicateChoice } =
         useFileUpload(
             ({ id }) => setOpened({ href: `/dashboard/${id}`, questionFor: id }),
             ({ id }) => setOpened({ href: `/dashboard/chat/${id}`, questionFor: id }),
@@ -69,17 +72,19 @@ const NewChat = ({ isSignedIn, recent }: Props) => {
         if (!isUploading) setWantsChat(false)
     }, [isUploading])
 
-    const choose = (chosen: File) => {
+    // one file, or several to chat about together
+    const choose = (chosen: File[]) => {
         reset()
         setOpened(null)
-        setFile(chosen)
-        upload(chosen)
+        setFiles(chosen)
+        if (chosen.length > 1) uploadMany(chosen)
+        else upload(chosen[0]!)
     }
 
     const remove = () => {
         reset()
         setOpened(null)
-        setFile(null)
+        setFiles([])
     }
 
     const signIn = () => {
@@ -100,8 +105,8 @@ const NewChat = ({ isSignedIn, recent }: Props) => {
             noClick
             noKeyboard
             onDrop={(accepted, rejected) => {
-                if (rejected[0]) return explainRejection(rejected[0])
-                if (accepted[0]) choose(accepted[0])
+                if (rejected[0]) explainRejection(rejected[0])
+                if (accepted.length) choose(accepted)
             }}>
             {({ getRootProps, getInputProps, open, isDragActive }) => {
                 const send = () => {
@@ -114,7 +119,7 @@ const NewChat = ({ isSignedIn, recent }: Props) => {
                     // or words still arriving would change the question
                     voice.cancel()
                     // the last try failed
-                    if (!opened && !isUploading && !duplicateChoice.duplicate) upload(file)
+                    if (!opened && !isUploading && !duplicateChoice.duplicate) choose(files)
                     setWantsChat(true)
                 }
 
@@ -130,7 +135,7 @@ const NewChat = ({ isSignedIn, recent }: Props) => {
                             What do you want to <span className='text-blue-600'>ask about?</span>
                         </h1>
                         <p className='mt-3 text-center text-sm text-zinc-600 dark:text-zinc-400'>
-                            Add a PDF, Word, Excel, CSV or text file, or a picture (up to {maxSizeMB} MB), then ask your question.
+                            Add a PDF, Word, Excel, CSV or text file, or a picture (up to {maxSizeMB} MB each, {MAX_FILES_AT_ONCE} at once), then ask your question.
                         </p>
 
                         <div
@@ -141,14 +146,16 @@ const NewChat = ({ isSignedIn, recent }: Props) => {
                             {file && (
                                 <div className='mx-1 mb-1 flex w-fit max-w-full items-center gap-2 rounded-2xl bg-zinc-100 py-1.5 pl-1.5 pr-2 dark:bg-zinc-800'>
                                     <FileIcon name={file.name} />
-                                    <span className='min-w-0 truncate text-sm'>{file.name}</span>
+                                    <span className='min-w-0 truncate text-sm'>
+                                        {files.length > 1 ? `${file.name} and ${files.length - 1} more` : file.name}
+                                    </span>
                                     {opened && (
                                         <CheckCircle2 aria-label='uploaded' className='h-4 w-4 shrink-0 text-green-500' />
                                     )}
                                     {!isBusy && !wantsChat && (
                                         <button
                                             type='button'
-                                            aria-label='remove the file'
+                                            aria-label={files.length > 1 ? 'remove the files' : 'remove the file'}
                                             onClick={remove}
                                             className='shrink-0 rounded-full p-1 hover:bg-zinc-200 dark:hover:bg-zinc-700'>
                                             <X className='h-4 w-4' />
@@ -188,7 +195,7 @@ const NewChat = ({ isSignedIn, recent }: Props) => {
                                             send()
                                         }
                                     }}
-                                    placeholder={file ? 'Ask a question about it...' : 'Add a file, then ask...'}
+                                    placeholder={files.length > 1 ? 'Ask a question about them...' : file ? 'Ask a question about it...' : 'Add a file, then ask...'}
                                     className={cn(
                                         'order-first w-full min-w-0 resize-none border-0 bg-transparent px-2 py-2 text-base focus-visible:ring-0 focus-visible:ring-offset-0',
                                         !isTall && 'sm:order-none sm:w-auto sm:flex-1'
@@ -236,7 +243,11 @@ const NewChat = ({ isSignedIn, recent }: Props) => {
                                     value={progress}
                                     className='h-1 w-full bg-zinc-200 dark:bg-zinc-800'
                                 />
-                                <StepList steps={['Uploading file', 'Saving it', 'Ready']} current={step} />
+                                {batch ? (
+                                    <p role='status' className='text-sm text-zinc-600 dark:text-zinc-400'>{batchText(batch)}</p>
+                                ) : (
+                                    <StepList steps={['Uploading file', 'Saving it', 'Ready']} current={step} />
+                                )}
                             </div>
                         )}
 
