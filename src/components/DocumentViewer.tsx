@@ -7,8 +7,10 @@ import { Loader2, Table2 } from 'lucide-react'
 import Linkify from './Linkify'
 import {
   FileExtension,
+  IMAGE_TYPES,
   Sheet,
   docxToHtml,
+  isImageExtension,
   readSheets,
 } from '@/lib/documents'
 
@@ -18,6 +20,7 @@ type Content =
   | { type: 'text'; text: string }
   | { type: 'html'; html: string }
   | { type: 'sheets'; sheets: Sheet[] }
+  | { type: 'image'; src: string }
 
 /** Cleans Word HTML and makes its web links open in a new tab. */
 const prepareHtml = (html: string) => {
@@ -40,6 +43,11 @@ const loadContent = async (
   const blob = await response.blob()
 
   if (extension === 'txt') return { type: 'text', text: await blob.text() }
+
+  // the site sends every file as plain bytes, so the picture is given its type here
+  if (isImageExtension(extension)) {
+    return { type: 'image', src: URL.createObjectURL(new Blob([blob], { type: IMAGE_TYPES[extension] })) }
+  }
 
   if (extension === 'docx') {
     return { type: 'html', html: prepareHtml(await docxToHtml(blob)) }
@@ -110,6 +118,27 @@ const SheetTable = ({ sheets }: { sheets: Sheet[] }) => {
   )
 }
 
+/** Fits the picture to the pane; a tap shows it at full size, to read small print. */
+const Picture = ({ src }: { src: string }) => {
+  const [isFull, setIsFull] = useState(false)
+  return (
+    <button
+      type='button'
+      onClick={() => setIsFull((full) => !full)}
+      aria-label={isFull ? 'Fit the picture to the screen' : 'Show the picture at full size'}
+      className={`focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+        isFull ? 'block cursor-zoom-out' : 'flex h-full w-full cursor-zoom-in items-start justify-center'
+      }`}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- a local copy of the user's own file */}
+      <img
+        src={src}
+        alt='The uploaded picture'
+        className={isFull ? 'max-w-none' : 'max-h-full max-w-full'}
+      />
+    </button>
+  )
+}
+
 const DocumentViewer = ({
   url,
   extension,
@@ -123,12 +152,23 @@ const DocumentViewer = ({
   useEffect(() => {
     let cancelled = false
 
+    let picture: string | null = null
+
     loadContent(url, extension)
-      .then((result) => !cancelled && setContent(result))
+      .then((result) => {
+        if (result.type === 'image') picture = result.src
+        if (cancelled) {
+          if (picture) URL.revokeObjectURL(picture)
+          return
+        }
+        setContent(result)
+      })
       .catch((e: Error) => !cancelled && setError(e.message))
 
     return () => {
       cancelled = true
+      // the copy of the picture is let go with the viewer
+      if (picture) URL.revokeObjectURL(picture)
     }
   }, [url, extension])
 
@@ -149,6 +189,8 @@ const DocumentViewer = ({
           className='prose dark:prose-invert max-w-none'
           dangerouslySetInnerHTML={{ __html: content.html }}
         />
+      ) : content.type === 'image' ? (
+        <Picture src={content.src} />
       ) : (
         <SheetTable sheets={content.sheets} />
       )}

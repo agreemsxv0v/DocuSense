@@ -130,7 +130,7 @@ const NewChat = ({ isSignedIn, recent }: Props) => {
                             What do you want to <span className='text-blue-600'>ask about?</span>
                         </h1>
                         <p className='mt-3 text-center text-sm text-zinc-600 dark:text-zinc-400'>
-                            Add a PDF, Word, Excel, CSV or text file (up to {maxSizeMB} MB), then ask your question.
+                            Add a PDF, Word, Excel, CSV or text file, or a picture (up to {maxSizeMB} MB), then ask your question.
                         </p>
 
                         <div

@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   deleteChunks: vi.fn(),
   countPdfPages: vi.fn(),
   transcribePdf: vi.fn(),
+  transcribeImage: vi.fn(),
   findFirst: vi.fn(),
   findUnique: vi.fn(),
   create: vi.fn(),
@@ -40,7 +41,7 @@ vi.mock('@/lib/indexing', () => ({
 }))
 vi.mock('@/lib/ocr', async () => {
   const real = await vi.importActual<typeof import('@/lib/ocr')>('@/lib/ocr')
-  return { ...real, countPdfPages: m.countPdfPages, transcribePdf: m.transcribePdf }
+  return { ...real, countPdfPages: m.countPdfPages, transcribePdf: m.transcribePdf, transcribeImage: m.transcribeImage }
 })
 vi.mock('@/lib/large-index', () => ({ continueIndexing: m.continueIndexing }))
 vi.mock('@/lib/cleanup', () => ({ deleteChunks: m.deleteChunks }))
@@ -67,6 +68,13 @@ describe('upload middleware', () => {
 
   it('refuses unsupported files', async () => {
     await expect(middleware({ files: [{ name: 'movie.mp4' }] })).rejects.toThrow(/supported/)
+    await expect(middleware({ files: [{ name: 'animation.gif' }] })).rejects.toThrow(/JPG, PNG and WEBP/)
+  })
+
+  it('lets pictures in', async () => {
+    for (const name of ['photo.jpg', 'scan.JPEG', 'chart.png', 'board.webp']) {
+      await expect(middleware({ files: [{ name }] }), name).resolves.toMatchObject({ userId: 'u1' })
+    }
   })
 })
 
@@ -191,6 +199,73 @@ describe('onUploadComplete', () => {
 
     expect(m.create).not.toHaveBeenCalled()
     expect(m.loadDocuments).not.toHaveBeenCalled()
+  })
+
+  describe('pictures', () => {
+    const photo = { key: 'k3', name: 'receipt.jpg', ufsUrl: 'http://storage/k3' }
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46])
+    const serve = (bytes: Uint8Array) =>
+      vi.stubGlobal('fetch', async () => ({ ok: true, blob: async () => new Blob([bytes]) }))
+
+    beforeEach(() => {
+      vi.stubEnv('GEMINI_API_KEY', 'key')
+      m.indexingPlan.mockReturnValue('none')
+      // a picture has no text inside (see loadDocuments)
+      m.loadDocuments.mockResolvedValue([])
+      serve(jpeg)
+    })
+
+    it('reads a picture once and saves its text and description with the file', async () => {
+      m.transcribeImage.mockResolvedValue('Total 10\n\n[What the picture shows]\nA receipt.')
+      await run(photo)
+
+      expect(m.transcribeImage).toHaveBeenCalledWith(expect.any(Blob), 'image/jpeg')
+      expect(m.calls).toContain('status:PICTURE')
+      expect(m.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: { uploadStatus: 'SUCCESS', processingStage: null, extractedText: 'Total 10\n\n[What the picture shows]\nA receipt.' },
+        })
+      )
+      expect(m.countPdfPages).not.toHaveBeenCalled()
+    })
+
+    it('goes by the real bytes: a PNG named .jpg is sent as a PNG', async () => {
+      serve(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]))
+      m.transcribeImage.mockResolvedValue('words')
+      await run(photo)
+
+      expect(m.transcribeImage).toHaveBeenCalledWith(expect.any(Blob), 'image/png')
+    })
+
+    it('refuses a file that is not really a picture, without asking Gemini', async () => {
+      serve(new TextEncoder().encode('just some text, renamed'))
+      await run(photo)
+
+      expect(m.transcribeImage).not.toHaveBeenCalled()
+      expect(m.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ uploadStatus: 'FAILED', failureReason: expect.stringMatching(/not a JPG, PNG or WEBP/) }) })
+      )
+    })
+
+    it('fails clearly with no key', async () => {
+      vi.stubEnv('GEMINI_API_KEY', '')
+      await run(photo)
+
+      expect(m.transcribeImage).not.toHaveBeenCalled()
+      expect(m.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ uploadStatus: 'FAILED', failureReason: 'Pictures cannot be read right now.' }) })
+      )
+    })
+
+    it('shows the reason when nothing could be read', async () => {
+      const { ScanError } = await import('@/lib/ocr')
+      m.transcribeImage.mockRejectedValue(new ScanError('Nothing could be read from this picture.'))
+      await run(photo)
+
+      expect(m.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ uploadStatus: 'FAILED', failureReason: 'Nothing could be read from this picture.' }) })
+      )
+    })
   })
 
   describe('scanned PDFs', () => {

@@ -1,7 +1,7 @@
 import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server'
 import { z } from 'zod'
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@/config/limits'
-import { getExtension } from '@/lib/documents'
+import { getExtension, SUPPORTED_TYPES_TEXT } from '@/lib/documents'
 import { MAX_PHOTO_BYTES, PHOTO_TYPES } from '@/lib/photo'
 import { isR2Configured, signedUploadUrl } from '@/lib/r2'
 import { chooseStorage, newObjectKey } from '@/lib/storage'
@@ -33,7 +33,7 @@ export const POST = async (req: Request) => {
       return Response.json({ error: `This file is over ${MAX_UPLOAD_MB} MB, the largest that can be uploaded.` }, { status: 400 })
     }
     if (!getExtension(name)) {
-      return Response.json({ error: 'Only PDF, DOCX, TXT, CSV and XLSX files are supported.' }, { status: 400 })
+      return Response.json({ error: `Only ${SUPPORTED_TYPES_TEXT} files are supported.` }, { status: 400 })
     }
   } else {
     if (size > MAX_PHOTO_BYTES) return Response.json({ error: 'This photo is too large. Choose one under 2 MB.' }, { status: 400 })

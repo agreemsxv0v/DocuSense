@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import type { FileRejection } from 'react-dropzone'
 import { trpc } from '@/app/_trpc/client'
 import { MAX_UPLOAD_MB } from '@/config/limits'
-import { getExtension } from '@/lib/documents'
+import { getExtension, SUPPORTED_TYPES_TEXT } from '@/lib/documents'
 import { useUploadThing } from '@/lib/uploadthing'
 import { UploadProblem, uploadFile } from '@/lib/upload-file'
 import { hashFile } from '@/lib/content-hash'
@@ -89,7 +89,7 @@ export const useFileUpload = (
         if (code === 'file-invalid-type') {
             return showError(
                 'Unsupported file type',
-                `${file.name} can't be uploaded. Use PDF, DOCX, TXT, CSV or XLSX.`
+                `${file.name} can't be uploaded. Use ${SUPPORTED_TYPES_TEXT}.`
             )
         }
         if (code === 'file-too-large') {
