@@ -20,6 +20,25 @@ export const IMAGE_TYPES: Record<ImageExtension, string> = {
   webp: 'image/webp',
 }
 
+/** The kinds of file the dashboard can show apart, in the order of its filter */
+export const FILE_KINDS = [
+  { kind: 'pdf', label: 'PDFs', extensions: ['pdf'] },
+  { kind: 'pictures', label: 'Pictures', extensions: IMAGE_EXTENSIONS },
+  { kind: 'word', label: 'Word', extensions: ['docx'] },
+  { kind: 'sheets', label: 'Sheets', extensions: ['csv', 'xlsx'] },
+  { kind: 'text', label: 'Text', extensions: ['txt'] },
+] as const satisfies readonly { kind: string; label: string; extensions: readonly FileExtension[] }[]
+
+export type FileKind = (typeof FILE_KINDS)[number]['kind']
+
+export const isFileKind = (value: string | null): value is FileKind => FILE_KINDS.some((k) => k.kind === value)
+
+/** Which kind a file is, by its name. An old file without a known ending was a PDF. */
+export const fileKind = (fileName: string): FileKind => {
+  const extension = getExtension(fileName) ?? 'pdf'
+  return FILE_KINDS.find((k) => (k.extensions as readonly string[]).includes(extension))!.kind
+}
+
 /** For messages that list what can be uploaded */
 export const SUPPORTED_TYPES_TEXT = 'PDF, DOCX, TXT, CSV, XLSX, JPG, PNG and WEBP'
 

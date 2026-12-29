@@ -2,7 +2,7 @@
 // What can be uploaded: the list, the upload box and the messages must agree.
 
 import { describe, expect, it } from 'vitest'
-import { FILE_ACCEPT, getExtension, IMAGE_TYPES, isImageExtension, SUPPORTED_EXTENSIONS, SUPPORTED_TYPES_TEXT } from './documents'
+import { FILE_ACCEPT, FILE_KINDS, fileKind, isFileKind, getExtension, IMAGE_TYPES, isImageExtension, SUPPORTED_EXTENSIONS, SUPPORTED_TYPES_TEXT } from './documents'
 
 describe('the file types', () => {
   it('lets the upload box offer every supported type, and nothing more', () => {
@@ -25,5 +25,30 @@ describe('the file types', () => {
 
   it('names every type in the messages', () => {
     for (const ext of ['PDF', 'DOCX', 'TXT', 'CSV', 'XLSX', 'JPG', 'PNG', 'WEBP']) expect(SUPPORTED_TYPES_TEXT).toContain(ext)
+  })
+})
+
+describe('the kinds of file the dashboard shows apart', () => {
+  it('puts every supported type in exactly one kind', () => {
+    const covered = FILE_KINDS.flatMap((k) => [...k.extensions]).sort()
+    expect(covered).toEqual([...SUPPORTED_EXTENSIONS].sort())
+  })
+
+  it('sorts files by their name', () => {
+    expect(fileKind('report.PDF')).toBe('pdf')
+    for (const name of ['a.jpg', 'b.JPEG', 'c.png', 'd.webp']) expect(fileKind(name), name).toBe('pictures')
+    expect(fileKind('cv.docx')).toBe('word')
+    expect(fileKind('sales.csv')).toBe('sheets')
+    expect(fileKind('budget.xlsx')).toBe('sheets')
+    expect(fileKind('notes.txt')).toBe('text')
+  })
+
+  it('treats an old file without a known ending as a PDF, as the rest of the app does', () => {
+    expect(fileKind('scan')).toBe('pdf')
+  })
+
+  it('takes only a known kind from the address', () => {
+    expect(isFileKind('pictures')).toBe(true)
+    for (const value of [null, '', 'images', 'PDF', 'all']) expect(isFileKind(value), String(value)).toBe(false)
   })
 })

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useDebounce } from 'use-debounce'
 
 import { SearchIcon } from 'lucide-react'
@@ -9,6 +9,7 @@ import React from 'react'
 
 const Search = ({ search }: { search?: string }) => {
     const router = useRouter()
+    const searchParams = useSearchParams()
     const initialRender = useRef(true)
 
     const [text, setText] = useState(search)
@@ -20,11 +21,12 @@ const Search = ({ search }: { search?: string }) => {
             return
         }
 
-        if (!query) {
-            router.push(`/dashboard`)
-        } else {
-            router.push(`/dashboard?search=${encodeURIComponent(query)}`)
-        }
+        // other choices in the address, such as the kind of file shown, stay
+        const params = new URLSearchParams(searchParams.toString())
+        if (query) params.set('search', query)
+        else params.delete('search')
+        const rest = params.toString()
+        router.push(`/dashboard${rest ? `?${rest}` : ''}`)
     }, [query])
 
     return (
