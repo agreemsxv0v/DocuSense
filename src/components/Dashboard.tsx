@@ -21,12 +21,26 @@ import Link from "next/link"
 import { format } from 'date-fns'
 import { fileState } from '@/lib/file-state'
 import Search from "./Search"
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
+import FileTypeFilter from "./FileTypeFilter"
+import { fileKind, isFileKind, type FileKind } from "@/lib/documents"
 
 const Dashboard = () => {
 
+    const router = useRouter()
     const searchParams = useSearchParams();
     const query = searchParams.get('search') ?? '';
+    // one kind of file only, kept in the address so it stays on coming back
+    const type = searchParams.get('type')
+    const kind = isFileKind(type) ? type : null
+    const showKind = (next: FileKind | null) => {
+        const params = new URLSearchParams(searchParams.toString())
+        if (next) params.set('type', next)
+        else params.delete('type')
+        const rest = params.toString()
+        // replace: going back leaves the dashboard, rather than stepping through the filters
+        router.replace(`/dashboard${rest ? `?${rest}` : ''}`, { scroll: false })
+    }
 
     const { data: files, isLoading, isError, refetch } = trpc.getUserFiles.useQuery({ query }, {
         // keep checking while a file is still being processed
@@ -44,6 +58,12 @@ const Dashboard = () => {
                 : [...current, { id: file.id, name: file.name }]
         )
 
+    const counts: Partial<Record<FileKind, number>> = {}
+    for (const file of files ?? []) counts[fileKind(file.name)] = (counts[fileKind(file.name)] ?? 0) + 1
+    // offered once there is more than one kind to tell apart
+    const hasFilter = Object.keys(counts).length > 1 || kind !== null
+    const shown = kind ? (files ?? []).filter((file) => fileKind(file.name) === kind) : files
+
     return (
         <main className='mx-auto max-w-7xl px-4 pb-8 md:p-10'>
             <div className='mt-8 flex flex-col items-start justify-between gap-4 border-b border-gray-200 dark:border-zinc-800 pb-5 sm:flex-row sm:items-center'>
@@ -57,10 +77,14 @@ const Dashboard = () => {
             <SelectionBar selected={selected} onClear={() => setSelected([])} />
             <SavedChats />
 
+            {hasFilter && files ? (
+                <FileTypeFilter counts={counts} total={files.length} active={kind} onChange={showKind} />
+            ) : null}
+
             {/* display all user files */}
-            {files && files?.length !== 0 ? (
+            {shown && shown.length !== 0 ? (
                 <ul className='mt-8 grid grid-cols-1 gap-6 divide-y divide-zinc-200 dark:divide-zinc-800 md:grid-cols-2 lg:grid-cols-3'>
-                    {files
+                    {[...shown]
                         .sort(
                             (a, b) =>
                                 new Date(b.createdAt).getTime() -
@@ -148,6 +172,12 @@ const Dashboard = () => {
                             </li>
                         ))}
                 </ul>
+            ) : files && files.length && kind ? (
+                // the files are there, just none of this kind
+                <div className='mt-16 flex flex-col items-center gap-3 text-center'>
+                    <p className='text-zinc-600 dark:text-zinc-400'>No files of this kind{query ? ' match your search' : ''}.</p>
+                    <Button variant='outline' onClick={() => showKind(null)}>Show all files</Button>
+                </div>
             ) : isLoading ? (
                 <Skeleton height={100} className='my-2' count={3} />
             ) : isError ? (
