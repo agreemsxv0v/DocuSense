@@ -290,8 +290,8 @@ const PdfRenderer = ({ url, fileName }: PdfRendererProps) => {
                 </div>
             </div>
 
-            <div className='flex-1 w-full min-w-0 max-h-screen'>
-                <SimpleBar autoHide={false} scrollableNodeProps={{ ref: setScroller }} className="max-h-[calc(100dvh-10.25rem-var(--tabs,0px))] lg:max-h-[calc(100vh-9rem-var(--tabs,0px))]">
+            <div className='flex-1 w-full min-w-0 max-h-[100dvh]'>
+                <SimpleBar autoHide={false} scrollableNodeProps={{ ref: setScroller }} className="max-h-[calc(100dvh-10.25rem-var(--tabs,0px))] lg:max-h-[calc(100dvh-9rem-var(--tabs,0px))]">
                     {/* the darker background shows where one page ends and the next begins */}
                     <div ref={ref} className={cn('bg-zinc-300 dark:bg-zinc-700', !originalColours && 'pdf-dark')}>
                         <Document

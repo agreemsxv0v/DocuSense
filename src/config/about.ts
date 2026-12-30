@@ -43,5 +43,6 @@ export const STACK: { name: string; package?: string }[] = [
   { name: 'Google Gemini' },
   { name: 'Kinde', package: '@kinde-oss/kinde-auth-nextjs' },
   { name: 'UploadThing', package: 'uploadthing' },
+  { name: 'Cloudflare R2', package: 'aws4fetch' },
   { name: 'Vercel' },
 ]
